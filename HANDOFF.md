@@ -21,6 +21,10 @@ Status `PASS`: HUD AAA (`game-ui-ux` + `game-feel`) implementado, verificado e p
 - `node --test tests/server.test.cjs`: **4/4 PASS**.
 - `node tests/e2e-rally.cjs`: **MENU_PASS + RACE_PASS + MULTIPLAYER_PASS** (`hudCheck` 7/7 ok, `#resume-btn` focado ao pausar, `#shake-btn` ok, `outputs/aaa-hud-corrida.png` inspecionado).
 
-## Nota sobre GitHub Pages
+## Multiplayer online (Cloudflare Workers + Durable Objects)
 
-O jogo solo, treino livre, 6 pistas (4,8–7,5 km), áudio procedural, física de drift/nitro e modo neve (`?etapa13=0`) rodam 100% no navegador via GitHub Pages. O modo multiplayer com salas (`server.cjs`) requer rodar localmente com `npm start`.
+Worker `rali-costeiro-mp` publicado em `https://rali-costeiro-mp.cloudproject-cg.workers.dev` com binding Durable Object `ROOMS` (`RallyRoom`, SQLite). Código em `cloudflare-worker/worker.js` e `cloudflare-worker/wrangler.jsonc`.
+
+`multiplayer.js` usa automaticamente o Worker quando rodando no GitHub Pages (`https://hebergutenberg.github.io/rali-costeiro/`) e mantém `server.cjs` em `localhost`/`127.0.0.1` (ou `?api=...`).
+
+Verificado em produção: `GET /api/health` (`200`), `OPTIONS /api/rooms` (`204`, CORS `*`) e fluxo completo criar → entrar → iniciar → chegada (`finishOrder: 1`) → revanche (`/reset`) → sair.

@@ -1,0 +1,27 @@
+{
+  "name": "rali-costeiro-mp",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-29",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOMS",
+        "class_name": "RallyRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "RallyRoom"
+      ]
+    }
+  ]
+}

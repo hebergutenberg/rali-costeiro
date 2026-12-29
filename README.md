@@ -44,9 +44,11 @@ Os mapas de rastros (`etapa2.js`) e oclusão de raízes (`etapa4.js`) agora supo
 
 Sintetizado via Web Audio API sem arquivos externos: motor com 2 osciladores seguindo RPM e 5 marchas, assobio de turbo no Nitro, ruído filtrado de spray na água/terra, chiado sutil de drift e SFX de contagem regressiva, setores, colisão e chegada.
 
-## Multiplayer Suave (`server.cjs` e `multiplayer.js`)
+## Multiplayer Online e Local (`cloudflare-worker/`, `server.cjs`, `multiplayer.js`)
 
-- Salas locais de até 4 pilotos com polling HTTP a cada 150 ms sincronizando `s`, `side`, `speed`, `steer`, `drift`, `time` e `finished`.
+- **Online (GitHub Pages)**: conectado automaticamente ao **Cloudflare Workers + Durable Objects** (`https://rali-costeiro-mp.cloudproject-cg.workers.dev`), código-fonte em `cloudflare-worker/worker.js` e `cloudflare-worker/wrangler.jsonc`.
+- **Local**: ao abrir por `http://127.0.0.1:4173` (`npm start`), usa o `server.cjs` local automaticamente (também aceita `?api=<url>` para apontar para outro backend).
+- Salas de até 4 pilotos com polling HTTP a cada 150 ms sincronizando `s`, `side`, `speed`, `steer`, `drift`, `time` e `finished`.
 - Interpolação exponencial + *dead reckoning* para movimentação suave dos carros remotos a 60 FPS.
 - Registro oficial de `finishTime` e `finishOrder` no servidor, placar final na tela de chegada, indicador `OFFLINE` para desconectados e botão **Revanche na sala** (`POST /api/rooms/:code/reset`, exclusivo do anfitrião).
 

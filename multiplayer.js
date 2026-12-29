@@ -22,8 +22,16 @@
     return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
   }
 
+  const CLOUD_API = 'https://rali-costeiro-mp.cloudproject-cg.workers.dev';
+  const isLocalHost = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
+  const customApi = new URLSearchParams(location.search).get('api');
+  const apiBase = (customApi || (isLocalHost ? '' : CLOUD_API)).replace(/\/+$/, '');
+  if (!isLocalHost && note) {
+    note.textContent = 'Multiplayer online ativo via Cloudflare Workers.';
+  }
+
   async function request(path, body = {}) {
-    const response = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const response = await fetch(`${apiBase}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const data = await response.json().catch(() => ({ error: 'Resposta inválida do servidor.' }));
     if (!response.ok) throw new Error(data.error || `Falha de rede (${response.status}).`);
     return data;
@@ -113,7 +121,9 @@
       openRoom(data);
     } catch (error) {
       setStatus(error.message);
-      note.textContent = 'Multiplayer requer o servidor Node ativo. Inicie com npm start e abra este endereço.';
+      note.textContent = isLocalHost
+        ? 'Multiplayer local requer o servidor Node ativo. Inicie com npm start ou abra pelo GitHub Pages.'
+        : 'Não foi possível conectar ao servidor multiplayer na Cloudflare. Tente novamente em instantes.';
     } finally { busy = false; }
   }
 
