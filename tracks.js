@@ -30,7 +30,7 @@
   const nav = inicio.querySelector('nav');
   Object.entries(PISTAS_RALI).forEach(([id, p], i) => {
     const b = document.createElement('button');
-    const imgIdx = i % 5;
+    const imgIdx = i;
     b.style.backgroundImage = `linear-gradient(0deg,#061836f5,transparent 85%),url(assets/pista-${imgIdx}.jpg)`;
     b.innerHTML = `<strong>${p.nome}</strong><small>${p.regiao} · ${(p.comprimento / 1000).toLocaleString('pt-BR')} km</small>`;
     b.setAttribute('aria-pressed', String(id === pistaId));

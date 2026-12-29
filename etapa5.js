@@ -274,7 +274,7 @@ function criarEtapa5(THREE, renderer, scene, etapa6 = false, camera = null, cine
         vec3 albedoE5=clamp(diffuseColor.rgb,0.,1.);
         ${foliage?(clima?.treeColors?'albedoE5=clamp(albedoE5*1.12,0.,1.);':'albedoE5=clamp(albedoE5*vec3(1.62,1.72,1.05)+vec3(.025,.045,.008),0.,1.);'):''}
         vec3 diffuseE5=textureCubeUV(pmremE5,normalize(normalE5+vec3(0.,.55,0.)),1.).rgb;
-        vec3 ambienteE5=albedoE5*(vec3(.20,.25,.31)+min(diffuseE5,vec3(1.0))*.58);
+        vec3 ambienteE5=albedoE5*(${clima?.night?'vec3(.07,.10,.17)+min(diffuseE5,vec3(1.0))*.34':'vec3(.20,.25,.31)+min(diffuseE5,vec3(1.0))*.58'});
         ${foliage?(clima?.treeColors?'ambienteE5+=albedoE5*vec3(.32,.29,.27);':'ambienteE5+=albedoE5*vec3(.72,.82,.24);'):''}
         ${rallyCar?'ambienteE5+=albedoE5*vec3(.14,.13,.11);':''}
         float visSolE5=visibilidadeSolE5(geomE5);
@@ -375,30 +375,55 @@ function ceuDeVerao(dados, skyPreset=null){
   const cShade=skyPreset?.cloudShade ?? [.10,.191,.39];
   const cLight=skyPreset?.cloudLight ?? [1.78,1.49,1.18];
   const sCol=skyPreset?.sunColor ?? [1.0,.89,.69];
+  const isNight=Boolean(skyPreset?.night);
+  const hasStars=Boolean(skyPreset?.stars);
+  const hasAurora=Boolean(skyPreset?.aurora);
   const cosSol=Math.cos(altura),sinSol=Math.sin(altura);
   const azimutes=new Float32Array(width);
   for(let x=0;x<width;x++)azimutes[x]=Math.cos(((x+.5)/width-.25)*2*Math.PI-sol);
   for(let y=0;y<height;y++){
     const h=((y+.5)/height-.5)*Math.PI;
     const v=Math.sin(h),l=Math.cos(h),linha=y-height/2;
-    const horizonte=Math.exp(-Math.abs(v)*6.8);
+    const horizonte=Math.exp(-Math.abs(v)*(isNight?5.2:6.8));
     const baixo=Math.max(0,Math.min(1,1+v*13));
-    const r=(zen[0]+hor[0]*horizonte)*baixo+.041*(1-baixo);
-    const g=(zen[1]+hor[1]*horizonte)*baixo+.086*(1-baixo);
-    const b=(zen[2]+hor[2]*horizonte)*baixo+.106*(1-baixo);
+    const r=(zen[0]+hor[0]*horizonte)*baixo+(isNight?.012:.041)*(1-baixo);
+    const g=(zen[1]+hor[1]*horizonte)*baixo+(isNight?.018:.086)*(1-baixo);
+    const b=(zen[2]+hor[2]*horizonte)*baixo+(isNight?.042:.106)*(1-baixo);
     for(let x=0;x<width;x++){
       const idx=(y*width+x)*4;
       const ang=Math.max(0,1-(azimutes[x]*l*cosSol+v*sinSol));
-      const halo=.045/(1+ang*15)+.39/(1+ang*170)+20*Math.exp(-ang*36000);
+      const halo=isNight?(.015/(1+ang*20)):(.045/(1+ang*15)+.39/(1+ang*170)+20*Math.exp(-ang*36000));
       let alpha=0,luz=0;
       if(linha>=0 && linha<dados.linhas){
         const i=(x*dados.linhas+linha)*2;
-        alpha=campo.charCodeAt(i)/255*Math.min(1,linha/16);
-        luz=campo.charCodeAt(i+1)/255*Math.min(1,linha/16);
+        alpha=campo.charCodeAt(i)/255*Math.min(1,linha/16)*(isNight?.42:1);
+        luz=campo.charCodeAt(i+1)/255*Math.min(1,linha/16)*(isNight?.18:1);
       }
-      pixels[idx]=r*(1-alpha)+cShade[0]*alpha+cLight[0]*luz+halo*sCol[0];
-      pixels[idx+1]=g*(1-alpha)+cShade[1]*alpha+cLight[1]*luz+halo*sCol[1];
-      pixels[idx+2]=b*(1-alpha)+cShade[2]*alpha+cLight[2]*luz+halo*sCol[2];
+      let pr=r*(1-alpha)+cShade[0]*alpha+cLight[0]*luz+halo*sCol[0];
+      let pg=g*(1-alpha)+cShade[1]*alpha+cLight[1]*luz+halo*sCol[1];
+      let pb=b*(1-alpha)+cShade[2]*alpha+cLight[2]*luz+halo*sCol[2];
+      if(hasAurora && v>0.10 && v<0.62){
+        const lon=(x/width)*Math.PI*2;
+        const band1=Math.sin(lon*3.0+Math.sin(lon*2.0+v*4.0)*0.9);
+        const band2=Math.sin(lon*5.0-v*3.2+1.7);
+        const vert=Math.sin((v-0.10)/0.52*Math.PI);
+        const curtain=Math.max(0,band1*0.6+band2*0.4)*vert*(1-alpha*0.7);
+        const ribbon=Math.pow(curtain,1.8)*1.15;
+        pr+=ribbon*0.10;
+        pg+=ribbon*1.28;
+        pb+=ribbon*(0.65+0.65*v);
+      }
+      if(hasStars && v>0.06){
+        const sh=Math.sin(x*12.9898+y*78.233)*43758.5453;
+        const st=sh-Math.floor(sh);
+        if(st>0.9965){
+          const bright=(0.6+0.9*((st-0.9965)/0.0035))*(1-alpha*0.85);
+          pr+=bright*0.92;pg+=bright*0.95;pb+=bright*1.05;
+        }
+      }
+      pixels[idx]=pr;
+      pixels[idx+1]=pg;
+      pixels[idx+2]=pb;
       pixels[idx+3]=1;
     }
   }

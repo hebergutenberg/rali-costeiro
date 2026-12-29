@@ -394,9 +394,59 @@ function criarAudioRali() {
     setTimeout(() => playBeep(783.99, 0.28, 0.18), 240);
   }
 
+  function playThunder() {
+    if (!ctx || muted || ctx.state !== 'running' || !brownBuf) return;
+    try {
+      const t = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = brownBuf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(220, t);
+      f.frequency.exponentialRampToValueAtTime(58, t + 2.2);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.32, t + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+      src.connect(f).connect(g).connect(master || ctx.destination);
+      src.start(t); src.stop(t + 2.7);
+    } catch {}
+  }
+
+  function playJump() {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    try {
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(210, t);
+      osc.frequency.exponentialRampToValueAtTime(780, t + 0.28);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.14, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+      osc.connect(g).connect(master || ctx.destination);
+      osc.start(t); osc.stop(t + 0.36);
+    } catch {}
+  }
+
+  let currentBiome = 'coastal';
+  function setBiome(layout) {
+    currentBiome = layout || 'coastal';
+    if (oceanGain && ctx) {
+      const hasOcean = currentBiome !== 'alpine-snow' && currentBiome !== 'sky-viaduct';
+      oceanGain.gain.setTargetAtTime(hasOcean ? (currentBiome === 'storm-cliff' ? 0.22 : 0.14) : 0.001, ctx.currentTime, 0.25);
+    }
+    if (windGain && ctx) {
+      const highWind = currentBiome === 'alpine-snow' || currentBiome === 'sky-viaduct' || currentBiome === 'storm-cliff';
+      windGain.gain.setTargetAtTime(highWind ? 0.095 : 0.04, ctx.currentTime, 0.25);
+    }
+  }
+
   return {
     unlock, update, setMuted, toggleMute,
     isMuted: () => muted,
-    playBeep, playImpact, playFinish, playShiftPop, playFlyby
+    playBeep, playImpact, playFinish, playShiftPop, playFlyby,
+    playThunder, playJump, setBiome
   };
 }

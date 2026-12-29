@@ -28,10 +28,11 @@ function criarEtapa12(THREE, renderer, costeiro=false, clima=null) {
       uSat:{value:sat},
       uSpeedNorm:{value:0},
       uNitro:{value:0},
-      uLightMode:{value:lightMode?1:0}
+      uLightMode:{value:lightMode?1:0},
+      uFlash:{value:0}
     },fragmentShader:`
       varying vec2 uvC;uniform sampler2D imagem,brilho,depth;uniform vec2 texel;
-      uniform vec3 uTint;uniform float uExposure,uSat,uSpeedNorm,uNitro,uLightMode;
+      uniform vec3 uTint;uniform float uExposure,uSat,uSpeedNorm,uNitro,uLightMode,uFlash;
       float ruido(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
       vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
       void main(){
@@ -79,6 +80,7 @@ function criarEtapa12(THREE, renderer, costeiro=false, clima=null) {
         c*=mix(vec3(1.),vec3(.93,.98,1.07),sombra*.55);
         c*=mix(vec3(1.),vec3(1.045,1.015,.96),luz*.65);
         c*=uTint;
+        c+=vec3(.78,.88,1.)*uFlash;
         c=aces(c*uExposure);
         c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,uSat);
         c=(c-.5)*${costeiro?'1.05':'.98'}+.5;
@@ -94,6 +96,9 @@ function criarEtapa12(THREE, renderer, costeiro=false, clima=null) {
     grade.uniforms.uSpeedNorm.value=Math.max(0,Math.min(1,speedNorm||0));
     grade.uniforms.uNitro.value=Math.max(0,Math.min(1,nitro||0));
   }
+  function setFlash(val){
+    grade.uniforms.uFlash.value=Math.max(0,Math.min(1,val||0));
+  }
   function setLightMode(val){
     lightMode=Boolean(val);
     grade.uniforms.uLightMode.value=lightMode?1:0;
@@ -107,5 +112,5 @@ function criarEtapa12(THREE, renderer, costeiro=false, clima=null) {
     grade.uniforms.texel.value.set(1/brilho.width,1/brilho.height);
   }
   function render(depth,image=hdr.texture){grade.uniforms.depth.value=depth;bright.uniforms.imagem.value=image;grade.uniforms.imagem.value=image;quad.material=bright;renderer.setRenderTarget(brilho);renderer.render(scene,camera);quad.material=grade;renderer.setRenderTarget(null);renderer.render(scene,camera);grade.uniforms.imagem.value=hdr.texture;bright.uniforms.imagem.value=hdr.texture;}
-  return {hdr,resize,render,setMotion,setLightMode};
+  return {hdr,resize,render,setMotion,setLightMode,setFlash};
 }

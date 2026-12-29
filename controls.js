@@ -216,10 +216,11 @@ function criarControlesRali(canvas, options = {}) {
     const minSide = isCoastal ? -8.8 : -14.0;
     const maxSide = isCoastal ? 6.55 : 14.0;
 
-    // Aderência por superfície
+    // Aderência por superfície (pista nevada é mais escorregadia e divertida no drift!)
+    const isIcy = !!trackInfo.icy;
     const offRoad = Math.abs(state.side) > half - 0.85;
-    const inPuddle = isCoastal && !offRoad && (Math.sin(state.s * 0.08 + state.side * 0.35) > 0.35);
-    const grip = offRoad ? 0.56 : (inPuddle ? 0.80 : 1.0);
+    const inPuddle = isCoastal && !offRoad && !isIcy && (Math.sin(state.s * 0.08 + state.side * 0.35) > 0.35);
+    const grip = offRoad ? 0.56 : (isIcy ? 0.78 : (inPuddle ? 0.80 : 1.0));
     state.inPuddle = inPuddle;
     state.offRoad = offRoad;
 

@@ -75,7 +75,7 @@
     'game.js': 'Montando pista…'
   };
 
-  const BOOT_VER = '20261229c';
+  const BOOT_VER = '20261229d';
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');

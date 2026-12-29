@@ -1,6 +1,7 @@
 /* Cenários únicos por bioma (Torii/Sakura, palmeiras, porto/faróis, tempestade/chuva, serra) + tráfego contrário AAA + barricadas. */
 function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, seed, pistaId, audio, opts = {}) {
-  const { materiaisRali = null, sombraMaterial = null, prepararMaterial = null } = opts || {};
+  const { clima = null, materiaisRali = null, sombraMaterial = null, prepararMaterial = null, onLightning = null } = opts || {};
+  const layout = clima?.layout || 'coastal';
 
   function aplicarLuzCena(obj, surfaceType = 4) {
     if (!prepararMaterial || !obj) return;
@@ -33,15 +34,193 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
   let rng = (seed ^ 0x4b1d9) >>> 0;
   const rand = () => ((rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0) / 4294967296);
 
-  // --- 1. MARCOS 3D EXCLUSIVOS POR BIOMA ---
+  // --- 1. MARCOS 3D EXCLUSIVOS DOS 6 MUNDOS (100% InstancedMesh + culling!) ---
   const isMobileCT = Boolean(window.RALI_MOBILE);
   let weatherParticles = null;
   let weatherType = null;
   let beaconLights = [];
   const landmarks = [];
+  const ramps = [];
+  const rotatingBeams = [];
+  let auroraGroup = null;
+  let spireGroup = null;
+  let lightningMesh = null, lightningTimer = 3.5 + rand() * 4.5, lightningActive = 0;
 
-  if (pistaId === 'rota-panoramica') {
-    // Portais Torii japoneses vermelhos + pétalas Sakura flutuando!
+  // Textura procedural refinada de janelas arquitetônicas (densa, realista e elegante!)
+  function criarTexturaJanelas(bgHex, winColors, cols = 10, rows = 28) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgHex; ctx.fillRect(0, 0, 128, 256);
+    const cw = 128 / cols, rh = 256 / rows;
+    for (let y = 1; y < rows - 1; y++) {
+      const floorLit = rand() < 0.72;
+      for (let x = 0; x < cols; x++) {
+        if (!floorLit || rand() < 0.48) continue;
+        ctx.fillStyle = winColors[Math.floor(rand() * winColors.length)];
+        ctx.fillRect(x * cw + 2, y * rh + 3, cw - 4, Math.max(2, rh - 5));
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+
+  // Helper: adiciona casas japonesas/alpinas em InstancedMesh na encosta esquerda
+  function adicionarCasasVila(step, wallHex, roofHex, winHex, comNeveNoTeto = false) {
+    const walls = [], roofs = [], wins = [], snowCaps = [];
+    const tmp = new THREE.Object3D();
+    for (let s = 90; s < comprimento - 90; s += step) {
+      if (rand() < 0.16) continue;
+      const l = -(13.8 + rand() * 4.6);
+      const pos = point(s, l, 0);
+      const ahead = point(s + 1, l, 0);
+      const yaw = Math.atan2(ahead.x - pos.x, ahead.z - pos.z);
+      const hBase = pos.y + 1.8;
+      const wScale = 0.85 + rand() * 0.45;
+      tmp.position.set(pos.x, hBase + 2.4 * wScale, pos.z);
+      tmp.rotation.set(0, yaw, 0);
+      tmp.scale.set(wScale, wScale, wScale);
+      tmp.updateMatrix();
+      walls.push(tmp.matrix.clone());
+
+      tmp.position.set(pos.x, hBase + 5.7 * wScale, pos.z);
+      tmp.rotation.set(0, yaw + Math.PI / 4, 0);
+      tmp.scale.set(wScale * 1.15, wScale, wScale * 1.15);
+      tmp.updateMatrix();
+      roofs.push(tmp.matrix.clone());
+
+      if (comNeveNoTeto) {
+        tmp.position.set(pos.x, hBase + 5.95 * wScale, pos.z);
+        tmp.scale.set(wScale * 1.18, wScale * 0.85, wScale * 1.18);
+        tmp.updateMatrix();
+        snowCaps.push(tmp.matrix.clone());
+      }
+
+      tmp.position.set(pos.x + (ahead.z - pos.z) * 2.9 * wScale, hBase + 2.6 * wScale, pos.z - (ahead.x - pos.x) * 2.9 * wScale);
+      tmp.rotation.set(0, yaw, 0);
+      tmp.scale.set(wScale, wScale, wScale);
+      tmp.updateMatrix();
+      wins.push(tmp.matrix.clone());
+    }
+    if (!walls.length) return;
+    const wGeo = new THREE.BoxGeometry(5.6, 4.8, 7.6);
+    const wMat = new THREE.MeshStandardMaterial({ color: wallHex, roughness: 0.88 });
+    const wMesh = new THREE.InstancedMesh(wGeo, wMat, walls.length);
+    walls.forEach((m, i) => wMesh.setMatrixAt(i, m));
+    wMesh.instanceMatrix.needsUpdate = true; wMesh.frustumCulled = false; wMesh.name = 'vila-paredes-inst';
+    scene.add(wMesh);
+
+    const rGeo = new THREE.ConeGeometry(5.9, 2.5, 4);
+    const rMat = new THREE.MeshStandardMaterial({ color: roofHex, roughness: 0.72 });
+    const rMesh = new THREE.InstancedMesh(rGeo, rMat, roofs.length);
+    roofs.forEach((m, i) => rMesh.setMatrixAt(i, m));
+    rMesh.instanceMatrix.needsUpdate = true; rMesh.frustumCulled = false; rMesh.name = 'vila-telhados-inst';
+    scene.add(rMesh);
+
+    if (comNeveNoTeto && snowCaps.length) {
+      const sGeo = new THREE.ConeGeometry(5.95, 2.1, 4);
+      const sMat = new THREE.MeshStandardMaterial({ color: 0xf4f8fc, roughness: 0.9 });
+      const sMesh = new THREE.InstancedMesh(sGeo, sMat, snowCaps.length);
+      snowCaps.forEach((m, i) => sMesh.setMatrixAt(i, m));
+      sMesh.instanceMatrix.needsUpdate = true; sMesh.frustumCulled = false; sMesh.name = 'vila-neve-telhados-inst';
+      scene.add(sMesh);
+    }
+
+    const winGeo = new THREE.BoxGeometry(0.18, 1.45, 3.6);
+    const winMat = new THREE.MeshBasicMaterial({ color: winHex, toneMapped: false });
+    winMat.userData.corDireta = true;
+    const winMesh = new THREE.InstancedMesh(winGeo, winMat, wins.length);
+    wins.forEach((m, i) => winMesh.setMatrixAt(i, m));
+    winMesh.instanceMatrix.needsUpdate = true; winMesh.frustumCulled = false; winMesh.name = 'vila-janelas-inst';
+    scene.add(winMesh);
+  }
+
+  // Helper: skyline de cidade iluminada sobre península escura na costa/baía direita (InstancedMesh)
+  function adicionarSkylineCidade(qtd, minDist, maxDist, minH, maxH, winColors, comTorreToquio = false) {
+    const tex = criarTexturaJanelas('#0d1324', winColors, 12, 32);
+    const bMat = new THREE.MeshBasicMaterial({ map: tex, color: 0xc8d8f0, fog: false });
+    bMat.userData.corDireta = true;
+    const bGeo = new THREE.BoxGeometry(1, 1, 1);
+    const bMesh = new THREE.InstancedMesh(bGeo, bMat, qtd);
+    bMesh.name = 'skyline-cidade-inst'; bMesh.frustumCulled = false;
+    const penMat = new THREE.MeshBasicMaterial({ color: 0x0a1020, fog: false }); penMat.userData.corDireta = true;
+    const penGeo = new THREE.BoxGeometry(maxDist - minDist + 120, 6, 95);
+    const tmp = new THREE.Object3D();
+    for (let i = 0; i < qtd; i++) {
+      const s = 180 + (i / qtd) * (comprimento + 400);
+      const l = minDist + rand() * (maxDist - minDist);
+      const h = minH + rand() * (maxH - minH);
+      const w = 14 + rand() * 20;
+      const d = 14 + rand() * 22;
+      const p = point(s, l, 0);
+      tmp.position.set(p.x, h * 0.5 - 1, p.z);
+      tmp.rotation.set(0, rand() * Math.PI, 0);
+      tmp.scale.set(w, h, d);
+      tmp.updateMatrix();
+      bMesh.setMatrixAt(i, tmp.matrix);
+    }
+    // Faixa de costa/península escura sob os prédios para não parecerem flutuar na água
+    const penSteps = Math.ceil((comprimento + 500) / 85);
+    const penMesh = new THREE.InstancedMesh(penGeo, penMat, penSteps);
+    let pi = 0;
+    for (let s = 120; s < comprimento + 520 && pi < penSteps; s += 85) {
+      const p = point(s, (minDist + maxDist) * 0.5, -1.5);
+      const a = point(s + 1, (minDist + maxDist) * 0.5, -1.5);
+      tmp.position.set(p.x, -1.5, p.z);
+      tmp.rotation.set(0, Math.atan2(a.x - p.x, a.z - p.z), 0);
+      tmp.scale.set(1, 1, 1);
+      tmp.updateMatrix();
+      penMesh.setMatrixAt(pi++, tmp.matrix);
+    }
+    penMesh.count = pi; penMesh.instanceMatrix.needsUpdate = true; penMesh.frustumCulled = false;
+    bMesh.instanceMatrix.needsUpdate = true;
+    scene.add(penMesh, bMesh);
+
+    if (comTorreToquio) {
+      const tPos = point(Math.min(comprimento * 0.45, 1650), 290, 0);
+      const tower = new THREE.Group();
+      tower.name = 'torre-toquio-neon';
+      const redMat = new THREE.MeshBasicMaterial({ color: 0xff4632, toneMapped: false }); redMat.userData.corDireta = true;
+      const whiteMat = new THREE.MeshBasicMaterial({ color: 0xfff0e6, toneMapped: false }); whiteMat.userData.corDireta = true;
+      const b1 = new THREE.Mesh(new THREE.ConeGeometry(28, 70, 4), redMat); b1.position.y = 35;
+      const b2 = new THREE.Mesh(new THREE.ConeGeometry(16, 48, 4), whiteMat); b2.position.y = 85;
+      const b3 = new THREE.Mesh(new THREE.ConeGeometry(8, 45, 4), redMat); b3.position.y = 128;
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 2.2, 46, 6), whiteMat); ant.position.y = 170;
+      tower.add(b1, b2, b3, ant);
+      tower.position.set(tPos.x, 0, tPos.z);
+      scene.add(tower);
+    }
+  }
+
+  // --- CONSTRUÇÃO ESPECÍFICA DE CADA UM DOS 6 MUNDOS ---
+  if (layout === 'coastal') {
+    // 1. COSTA APÓS A CHUVA: Casas japonesas 2 andares + muros + hortênsias roxas/azuis agrupadas!
+    adicionarCasasVila(155, 0xdfd4c2, 0x34424f, 0xffe49c, false);
+    const hGeo = new THREE.IcosahedronGeometry(0.55, 0);
+    const hMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+    const hPalette = [0x6c42c4, 0x3b6ee0, 0x8c56d8, 0x5288ee];
+    const hMats = [], hCols = [], tmp = new THREE.Object3D();
+    for (let s = 35; s < comprimento - 35; s += 16) {
+      if (rand() < 0.22) continue;
+      for (let k = 0; k < 3; k++) {
+        const l = -(8.2 + rand() * 2.8);
+        const p = point(s + rand() * 4.5, l, 0.28);
+        tmp.position.set(p.x, p.y + 0.28 + rand() * 0.18, p.z);
+        tmp.rotation.set(rand() * 2, rand() * 6, rand() * 2);
+        tmp.scale.set(0.75 + rand() * 0.45, 0.65 + rand() * 0.35, 0.75 + rand() * 0.45);
+        tmp.updateMatrix();
+        hMats.push(tmp.matrix.clone());
+        hCols.push(hPalette[Math.floor(rand() * hPalette.length)]);
+      }
+    }
+    if (hMats.length) {
+      const hm = new THREE.InstancedMesh(hGeo, hMat, hMats.length);
+      hMats.forEach((m, i) => { hm.setMatrixAt(i, m); hm.setColorAt(i, new THREE.Color(hCols[i])); });
+      hm.instanceMatrix.needsUpdate = true; if (hm.instanceColor) hm.instanceColor.needsUpdate = true;
+      hm.name = 'hortensias-inst'; hm.frustumCulled = false; scene.add(hm);
+    }
+  } else if (layout === 'sakura-dusk') {
+    // 2. CREPÚSCULO SAKURA: Torii + Casas japonesas + Skyline neon + Torre estilo Tóquio + Pétalas!
     const toriiRed = new THREE.MeshStandardMaterial({ color: 0xc9221a, roughness: 0.48, metalness: 0.08 });
     const toriiDark = new THREE.MeshStandardMaterial({ color: 0x1c1e24, roughness: 0.55, metalness: 0.2 });
     const pGeo = new THREE.CylinderGeometry(0.36, 0.44, 7.6, 10);
@@ -52,212 +231,249 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
     for (let s = 320; s < comprimento - 250; s += 560) {
       const c = point(s, 0, 0), a = point(s + 1, 0, 0);
       const yaw = Math.atan2(a.x - c.x, a.z - c.z);
-      const g = new THREE.Group();
-      g.name = `torii-${s}`;
+      const g = new THREE.Group(); g.name = `torii-${s}`;
       const pL = new THREE.Mesh(pGeo, toriiRed); pL.position.set(-7.6, 3.8, 0);
       const pR = new THREE.Mesh(pGeo, toriiRed); pR.position.set(7.6, 3.8, 0);
       const b1 = new THREE.Mesh(beamTopGeo, toriiRed); b1.position.set(0, 7.4, 0);
       const bCap = new THREE.Mesh(beamCapGeo, toriiDark); bCap.position.set(0, 7.82, 0);
       const b2 = new THREE.Mesh(beamLowGeo, toriiRed); b2.position.set(0, 5.9, 0);
-      const tablet = new THREE.Mesh(tabletGeo, toriiDark);
-      tablet.position.set(0, 6.65, 0);
-      g.add(pL, pR, b1, bCap, b2, tablet);
-      g.position.copy(c);
-      g.rotation.y = yaw;
-      scene.add(g);
-      landmarks.push({ obj: g, s });
+      const tablet = new THREE.Mesh(tabletGeo, toriiDark); tablet.position.set(0, 6.65, 0);
+      g.add(pL, pR, b1, bCap, b2, tablet); g.position.copy(c); g.rotation.y = yaw;
+      scene.add(g); landmarks.push({ obj: g, s });
     }
-    // Pétalas Sakura
+    adicionarCasasVila(190, 0xc8bcc4, 0x262138, 0xffd088, false);
+    adicionarSkylineCidade(isMobileCT ? 55 : 95, 250, 440, 28, 108, ['#ffd896', '#ffefc8', '#8cecff', '#f79cd4'], true);
     weatherType = 'petals';
     const count = isMobileCT ? 110 : 240, arr = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      arr[i * 3] = (rand() - 0.5) * 38;
-      arr[i * 3 + 1] = rand() * 14;
-      arr[i * 3 + 2] = (rand() - 0.5) * 48;
+      arr[i * 3] = (rand() - 0.5) * 38; arr[i * 3 + 1] = rand() * 14; arr[i * 3 + 2] = (rand() - 0.5) * 48;
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
     weatherParticles = new THREE.Points(geo, new THREE.PointsMaterial({ map: softDotTex('rgba(255,183,213,0.9)'), color: 0xffcce2, size: 0.36, transparent: true, opacity: 0.92, depthWrite: false }));
-    weatherParticles.frustumCulled = false;
-    scene.add(weatherParticles);
-  } else if (pistaId === 'baia-verde') {
-    // Palmeiras tropicais em InstancedMesh (de ~1.500 draw calls para apenas 2!) + guarda-sóis
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7b5d3c, roughness: 0.92 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x35a843, roughness: 0.65, side: THREE.DoubleSide });
-    const frondGeo = new THREE.ConeGeometry(0.42, 3.6, 4);
-    frondGeo.scale(1, 1, 0.22);
-    frondGeo.rotateX(Math.PI * 0.42);
-    const trunkGeo = new THREE.CylinderGeometry(0.14, 0.26, 8.2, 6);
-    const palmTrunks = [], palmFronds = [];
-    const umbPoleGeo = new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6);
-    const umbTopGeo = new THREE.ConeGeometry(2.1, 0.65, 8);
-    const umbPoleMat = new THREE.MeshStandardMaterial({ color: 0xeaeaea });
-    const umbTopMats = [0xff4b4b, 0xffce22, 0x22b8ff, 0x28d17c].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
-    const tmpP = new THREE.Object3D(), tmpC = new THREE.Object3D();
-    for (let s = 45; s < comprimento - 40; s += 34) {
+    weatherParticles.frustumCulled = false; scene.add(weatherParticles);
+  } else if (layout === 'aurora-night') {
+    // 3. AURORA DA MEIA-NOITE: Cortinas 3D Aurora + Postes duplos acesos + Cidade de luzes no vale!
+    const aCanvas = document.createElement('canvas'); aCanvas.width = 256; aCanvas.height = 128;
+    const aCtx = aCanvas.getContext('2d');
+    for (let x = 0; x < 256; x++) {
+      const wave = 0.45 + 0.55 * Math.sin(x * 0.09) * Math.sin(x * 0.037 + 1.2);
+      const g = aCtx.createLinearGradient(0, 128, 0, 0);
+      g.addColorStop(0.0, 'rgba(30,255,165,0)');
+      g.addColorStop(0.25, `rgba(45,255,165,${(0.55 * wave).toFixed(2)})`);
+      g.addColorStop(0.62, `rgba(40,210,255,${(0.38 * wave).toFixed(2)})`);
+      g.addColorStop(1.0, 'rgba(90,100,255,0)');
+      aCtx.fillStyle = g; aCtx.fillRect(x, 0, 1, 128);
+    }
+    const aTex = new THREE.CanvasTexture(aCanvas);
+    aTex.encoding = THREE.sRGBEncoding; aTex.wrapS = THREE.RepeatWrapping;
+    auroraGroup = new THREE.Group(); auroraGroup.name = 'aurora-boreal-3d';
+    const aMat = new THREE.MeshBasicMaterial({ map: aTex, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    aMat.userData.corDireta = true;
+    for (let i = 0; i < 3; i++) {
+      const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(520, 130, 18, 1), aMat);
+      ribbon.position.set(-30 + i * 95, 118 + i * 22, -40 - i * 60);
+      ribbon.rotation.y = (i - 1) * 0.28;
+      ribbon.rotation.x = 0.22;
+      auroraGroup.add(ribbon);
+    }
+    scene.add(auroraGroup);
+
+    // Postes de rodovia com braço duplo acesos + poça quente no asfalto
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x3b4454, roughness: 0.45, metalness: 0.7 });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe49e, toneMapped: false }); bulbMat.userData.corDireta = true;
+    const poolTex = softDotTex('rgba(255,216,130,0.65)');
+    const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }); poolMat.userData.corDireta = true;
+    const poleList = [], armList = [], bulbList = [], poolList = [], tmp = new THREE.Object3D();
+    for (let s = 40; s < comprimento; s += 55) {
+      const p = point(s, -7.85, 0), a = point(s + 1, -7.85, 0);
+      const yaw = Math.atan2(a.x - p.x, a.z - p.z);
+      tmp.position.set(p.x, p.y + 4.4, p.z); tmp.rotation.set(0, yaw, 0); tmp.scale.setScalar(1); tmp.updateMatrix();
+      poleList.push(tmp.matrix.clone());
+      tmp.position.set(p.x, p.y + 8.65, p.z); tmp.scale.setScalar(1); tmp.updateMatrix();
+      armList.push(tmp.matrix.clone());
+      const rx = (a.z - p.z), rz = -(a.x - p.x);
+      tmp.position.set(p.x + rx * 2.2, p.y + 8.5, p.z + rz * 2.2); tmp.updateMatrix(); bulbList.push(tmp.matrix.clone());
+      tmp.position.set(p.x - rx * 1.4, p.y + 8.5, p.z - rz * 1.4); tmp.updateMatrix(); bulbList.push(tmp.matrix.clone());
+      const rp = point(s, -3.5, 0.06);
+      tmp.position.copy(rp); tmp.rotation.set(-Math.PI / 2, 0, yaw); tmp.scale.set(1, 1, 1); tmp.updateMatrix();
+      poolList.push(tmp.matrix.clone());
+    }
+    const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.16, 8.8, 6), poleMat, poleList.length);
+    poleList.forEach((m, i) => pm.setMatrixAt(i, m)); pm.instanceMatrix.needsUpdate = true; pm.frustumCulled = false; scene.add(pm);
+    const am = new THREE.InstancedMesh(new THREE.BoxGeometry(4.2, 0.18, 0.18), poleMat, armList.length);
+    armList.forEach((m, i) => am.setMatrixAt(i, m)); am.instanceMatrix.needsUpdate = true; am.frustumCulled = false; scene.add(am);
+    const bm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.32, 8, 6), bulbMat, bulbList.length);
+    bulbList.forEach((m, i) => bm.setMatrixAt(i, m)); bm.instanceMatrix.needsUpdate = true; bm.frustumCulled = false; scene.add(bm);
+    const plm = new THREE.InstancedMesh(new THREE.PlaneGeometry(11.5, 11.5), poolMat, poolList.length);
+    poolList.forEach((m, i) => plm.setMatrixAt(i, m)); plm.instanceMatrix.needsUpdate = true; plm.frustumCulled = false; scene.add(plm);
+
+    // Cidade iluminada inteira no vale da baía!
+    adicionarSkylineCidade(isMobileCT ? 90 : 165, 190, 430, 14, 72, ['#ffdb85', '#ffedc2', '#7be8ff', '#ff98d2'], false);
+  } else if (layout === 'alpine-snow') {
+    // 4. PRIMEIRA NEVE: Floresta de pinheiros nevados 3 camadas (InstancedMesh) + Vila alpina + Flocos de neve 3D!
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b2c22, roughness: 0.94 });
+    const pineMat = new THREE.MeshStandardMaterial({ color: 0x0f3234, roughness: 0.88 });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf4f8fd, roughness: 0.92 });
+    const tList = [], pList = [], sList = [], tmp = new THREE.Object3D();
+    for (let s = -40; s < comprimento + 60; s += isMobileCT ? 22 : 14) {
       for (const side of [-1, 1]) {
-        if (rand() < 0.32) continue;
-        const l = side * (side > 0 ? (10.2 + rand() * 3.8) : (9.2 + rand() * 6.0));
-        const pos = point(s + rand() * 8, l, -0.2);
-        const sc = 0.8 + rand() * 0.45;
-        const tilt = side * (0.08 + rand() * 0.14);
-        tmpP.position.set(pos.x, pos.y + 4.0 * sc, pos.z);
-        tmpP.rotation.set(0, 0, tilt);
-        tmpP.scale.setScalar(sc);
-        tmpP.updateMatrix();
-        palmTrunks.push(tmpP.matrix.clone());
-        const topX = pos.x - side * 0.6 * sc, topY = pos.y + 7.8 * sc, topZ = pos.z;
-        for (let k = 0; k < 7; k++) {
-          const ry = (k / 7) * Math.PI * 2 + rand() * 0.2;
-          tmpC.position.set(topX + Math.sin(ry) * 1.3 * sc, topY + 0.1 * sc, topZ + Math.cos(ry) * 1.3 * sc);
-          tmpC.rotation.set(0, ry, 0);
-          tmpC.scale.setScalar(sc);
-          tmpC.updateMatrix();
-          palmFronds.push(tmpC.matrix.clone());
+        if (side > 0 && rand() < 0.65) continue; // mantém vista do lago gelado!
+        const rows = side < 0 ? 3 : 1;
+        for (let r = 0; r < rows; r++) {
+          if (rand() < 0.25) continue;
+          const l = side * (side > 0 ? (10.5 + rand() * 8) : (10.2 + r * 9.5 + rand() * 7));
+          const pos = point(s + rand() * 9, l, 0);
+          const sc = 0.85 + rand() * 0.75;
+          tmp.position.set(pos.x, pos.y + 1.8 * sc, pos.z); tmp.rotation.set(0, rand() * 6, 0); tmp.scale.setScalar(sc); tmp.updateMatrix();
+          tList.push(tmp.matrix.clone());
+          tmp.position.set(pos.x, pos.y + 4.4 * sc, pos.z); tmp.scale.set(sc * 1.1, sc * 0.9, sc * 1.1); tmp.updateMatrix(); pList.push(tmp.matrix.clone());
+          tmp.position.set(pos.x, pos.y + 5.2 * sc, pos.z); tmp.scale.set(sc * 0.92, sc * 0.56, sc * 0.92); tmp.updateMatrix(); sList.push(tmp.matrix.clone());
+          tmp.position.set(pos.x, pos.y + 7.1 * sc, pos.z); tmp.scale.set(sc * 0.82, sc * 0.82, sc * 0.82); tmp.updateMatrix(); pList.push(tmp.matrix.clone());
+          tmp.position.set(pos.x, pos.y + 7.8 * sc, pos.z); tmp.scale.set(sc * 0.66, sc * 0.5, sc * 0.66); tmp.updateMatrix(); sList.push(tmp.matrix.clone());
+          tmp.position.set(pos.x, pos.y + 9.4 * sc, pos.z); tmp.scale.set(sc * 0.52, sc * 0.72, sc * 0.52); tmp.updateMatrix(); pList.push(tmp.matrix.clone());
+          tmp.position.set(pos.x, pos.y + 10.0 * sc, pos.z); tmp.scale.set(sc * 0.42, sc * 0.46, sc * 0.42); tmp.updateMatrix(); sList.push(tmp.matrix.clone());
         }
       }
-      // Guarda-sóis coloridos na areia (direita)
-      if (s % 68 === 45) {
-        const uPos = point(s, 18 + rand() * 8, -0.4);
-        const umb = new THREE.Group();
-        const pole = new THREE.Mesh(umbPoleGeo, umbPoleMat);
-        pole.position.y = 1.4;
-        const top = new THREE.Mesh(umbTopGeo, umbTopMats[Math.floor(rand() * 4)]);
-        top.position.y = 2.75;
-        umb.add(pole, top);
-        umb.position.copy(uPos);
-        scene.add(umb);
-        landmarks.push({ obj: umb, s });
-      }
     }
-    if (palmTrunks.length) {
-      const tMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, palmTrunks.length);
-      palmTrunks.forEach((m, i) => tMesh.setMatrixAt(i, m));
-      tMesh.instanceMatrix.needsUpdate = true;
-      tMesh.name = 'palmeiras-troncos-inst';
-      tMesh.frustumCulled = false;
-      scene.add(tMesh);
+    if (tList.length) {
+      const tm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.36, 4.0, 6), trunkMat, tList.length);
+      tList.forEach((m, i) => tm.setMatrixAt(i, m)); tm.instanceMatrix.needsUpdate = true; tm.frustumCulled = false; tm.name = 'pinheiros-neve-troncos'; scene.add(tm);
+      const pm = new THREE.InstancedMesh(new THREE.ConeGeometry(2.7, 5.2, 7), pineMat, pList.length);
+      pList.forEach((m, i) => pm.setMatrixAt(i, m)); pm.instanceMatrix.needsUpdate = true; pm.frustumCulled = false; pm.name = 'pinheiros-neve-copas'; scene.add(pm);
+      const sm = new THREE.InstancedMesh(new THREE.ConeGeometry(2.5, 3.6, 7), snowMat, sList.length);
+      sList.forEach((m, i) => sm.setMatrixAt(i, m)); sm.instanceMatrix.needsUpdate = true; sm.frustumCulled = false; sm.name = 'pinheiros-neve-topo'; scene.add(sm);
     }
-    if (palmFronds.length) {
-      const fMesh = new THREE.InstancedMesh(frondGeo, leafMat, palmFronds.length);
-      palmFronds.forEach((m, i) => fMesh.setMatrixAt(i, m));
-      fMesh.instanceMatrix.needsUpdate = true;
-      fMesh.name = 'palmeiras-folhas-inst';
-      fMesh.frustumCulled = false;
-      scene.add(fMesh);
+    adicionarCasasVila(210, 0x4b3f36, 0x2c343e, 0xffd27a, true);
+    weatherType = 'snow';
+    const count = isMobileCT ? 160 : 320, arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      arr[i * 3] = (rand() - 0.5) * 42; arr[i * 3 + 1] = rand() * 18; arr[i * 3 + 2] = (rand() - 0.5) * 48;
     }
-  } else if (pistaId === 'porto-azul') {
-    // Contêineres coloridos em InstancedMesh + faróis costeiros + veleiros na baía
-    const cColors = [0xd6362c, 0x2165a8, 0xeeaa1c, 0x1d947b];
-    const boxGeo = new THREE.BoxGeometry(2.6, 2.6, 6.4);
-    const contMats = [], contCols = [], tmp = new THREE.Object3D();
-    for (let s = 120; s < comprimento - 120; s += 210) {
-      const pos = point(s, -11.5, 1.3);
-      const ahead = point(s + 1, -11.5, 1.3);
-      const yaw = Math.atan2(ahead.x - pos.x, ahead.z - pos.z);
-      tmp.position.copy(pos); tmp.rotation.set(0, yaw, 0); tmp.scale.setScalar(1); tmp.updateMatrix();
-      contMats.push(tmp.matrix.clone()); contCols.push(cColors[Math.floor(rand() * 4)]);
-      if (rand() > 0.35) {
-        tmp.position.set(pos.x, pos.y + 2.62, pos.z); tmp.updateMatrix();
-        contMats.push(tmp.matrix.clone()); contCols.push(cColors[Math.floor(rand() * 4)]);
-      }
-    }
-    if (contMats.length) {
-      const cMesh = new THREE.InstancedMesh(boxGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, metalness: 0.25 }), contMats.length);
-      contMats.forEach((m, i) => { cMesh.setMatrixAt(i, m); cMesh.setColorAt(i, new THREE.Color(contCols[i])); });
-      cMesh.instanceMatrix.needsUpdate = true;
-      if (cMesh.instanceColor) cMesh.instanceColor.needsUpdate = true;
-      cMesh.name = 'conteineres-porto-inst';
-      cMesh.frustumCulled = false;
-      scene.add(cMesh);
-    }
-    // Faróis listrados branco/vermelho + veleiros na água
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf6f7f5, roughness: 0.5 });
-    const redMat = new THREE.MeshStandardMaterial({ color: 0xd42c24, roughness: 0.5 });
-    for (let s = 420; s < comprimento; s += 980) {
-      const lh = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.6, 7, 10), whiteMat); base.position.y = 3.5;
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.8, 4.5, 10), redMat); band.position.y = 9.2;
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 3, 10), whiteMat); top.position.y = 12.9;
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.95, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe680 })); bulb.position.y = 15.2;
-      lh.add(base, band, top, bulb);
-      const lPos = point(s, 36, 0);
-      lh.position.set(lPos.x, 0, lPos.z);
-      scene.add(lh);
-      beaconLights.push(bulb);
-      landmarks.push({ obj: lh, s });
-    }
-    const sailGeo = new THREE.ConeGeometry(2.4, 7.5, 3);
-    const hullGeo = new THREE.BoxGeometry(2.2, 1.0, 6.2);
-    for (let s = 180; s < comprimento; s += 280) {
-      const bPos = point(s, 72 + rand() * 85, 0);
-      const boat = new THREE.Group();
-      const hull = new THREE.Mesh(hullGeo, whiteMat); hull.position.y = 0.5;
-      const sail = new THREE.Mesh(sailGeo, whiteMat); sail.position.y = 4.6;
-      boat.add(hull, sail);
-      boat.position.set(bPos.x, 0, bPos.z);
-      boat.rotation.y = rand() * Math.PI * 2;
-      scene.add(boat);
-      landmarks.push({ obj: boat, s });
-    }
-  } else if (pistaId === 'falésias-do-norte') {
-    // Chuva 3D intensa acompanhando o carro + luzes âmbar de alerta nos penhascos
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    weatherParticles = new THREE.Points(geo, new THREE.PointsMaterial({ map: softDotTex('rgba(255,255,255,0.95)'), color: 0xffffff, size: 0.34, transparent: true, opacity: 0.9, depthWrite: false }));
+    weatherParticles.frustumCulled = false; scene.add(weatherParticles);
+  } else if (layout === 'storm-cliff') {
+    // 5. TEMPESTADE NAS FALÉSIAS: Chuva 3D + Faróis com feixe giratório + Sinalizadores âmbar + Relâmpagos 3D!
     weatherType = 'rain';
     const count = isMobileCT ? 180 : 420, arr = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      arr[i * 3] = (rand() - 0.5) * 34;
-      arr[i * 3 + 1] = rand() * 18;
-      arr[i * 3 + 2] = (rand() - 0.5) * 44;
+      arr[i * 3] = (rand() - 0.5) * 34; arr[i * 3 + 1] = rand() * 18; arr[i * 3 + 2] = (rand() - 0.5) * 44;
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    weatherParticles = new THREE.Points(geo, new THREE.PointsMaterial({ map: softDotTex('rgba(207,232,255,0.85)', true), color: 0xd9efff, size: 0.28, transparent: true, opacity: 0.72, depthWrite: false }));
-    weatherParticles.frustumCulled = false;
-    scene.add(weatherParticles);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    weatherParticles = new THREE.Points(geo, new THREE.PointsMaterial({ map: softDotTex('rgba(207,232,255,0.85)', true), color: 0xd9efff, size: 0.3, transparent: true, opacity: 0.78, depthWrite: false }));
+    weatherParticles.frustumCulled = false; scene.add(weatherParticles);
+
     const ambGeo = new THREE.SphereGeometry(0.28, 6, 6);
-    const ambMat = new THREE.MeshBasicMaterial({ color: 0xffaa1c });
-    for (let s = 100; s < comprimento; s += 160) {
+    const ambMat = new THREE.MeshBasicMaterial({ color: 0xffaa1c, toneMapped: false }); ambMat.userData.corDireta = true;
+    for (let s = 80; s < comprimento; s += 130) {
       const b = new THREE.Mesh(ambGeo, ambMat);
-      const bp = point(s, 7.85, 1.4);
-      b.position.copy(bp);
-      scene.add(b);
-      beaconLights.push(b);
-      landmarks.push({ obj: b, s });
+      b.position.copy(point(s, -7.45, 1.28));
+      scene.add(b); beaconLights.push(b); landmarks.push({ obj: b, s });
     }
-  } else if (pistaId === 'serra-do-mar') {
-    // Muros de pedra de serra em InstancedMesh + mirantes de madeira
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x625a52, roughness: 0.94 });
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4528, roughness: 0.9 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x913b26, roughness: 0.85 });
-    const wGeo = new THREE.BoxGeometry(1.1, 1.4, 24);
-    const wallMats = [], tmpW = new THREE.Object3D();
-    for (let s = 80; s < comprimento - 80; s += 90) {
-      const wp = point(s, -8.35, 0.7);
-      const wa = point(s + 1, -8.35, 0.7);
-      tmpW.position.copy(wp);
-      tmpW.rotation.set(0, Math.atan2(wa.x - wp.x, wa.z - wp.z), 0);
-      tmpW.scale.setScalar(1);
-      tmpW.updateMatrix();
-      wallMats.push(tmpW.matrix.clone());
+    // Faróis listrados com feixe volumétrico giratório!
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.5 });
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xd42c24, roughness: 0.5 });
+    const beamMatLH = new THREE.MeshBasicMaterial({ color: 0xfff1ba, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    beamMatLH.userData.corDireta = true;
+    const beamGeoLH = new THREE.ConeGeometry(16, 120, 12, 1, true);
+    beamGeoLH.translate(0, -60, 0); beamGeoLH.rotateZ(Math.PI / 2);
+    for (let s = 380; s < comprimento; s += 920) {
+      const lh = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.6, 13, 10), whiteMat); base.position.y = 6.5;
+      const b1 = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.2, 7.5, 10), redMat); b1.position.y = 16.5;
+      const b2 = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 7.5, 10), whiteMat); b2.position.y = 24;
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.7, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff0a0, toneMapped: false })); lamp.position.y = 29;
+      const pivot = new THREE.Group(); pivot.position.y = 29;
+      const beam = new THREE.Mesh(beamGeoLH, beamMatLH);
+      pivot.add(beam);
+      lh.add(base, b1, b2, lamp, pivot);
+      const lp = point(s, 58, 0);
+      lh.position.set(lp.x, 0, lp.z);
+      scene.add(lh); landmarks.push({ obj: lh, s });
+      rotatingBeams.push(pivot);
     }
-    if (wallMats.length) {
-      const wMesh = new THREE.InstancedMesh(wGeo, wallMat, wallMats.length);
-      wallMats.forEach((m, i) => wMesh.setMatrixAt(i, m));
-      wMesh.instanceMatrix.needsUpdate = true;
-      wMesh.name = 'muros-serra-inst';
-      wMesh.frustumCulled = false;
-      scene.add(wMesh);
+    // Relâmpago 3D no céu distante
+    const lPts = [];
+    for (let i = 0; i < 8; i++) lPts.push(new THREE.Vector3((i % 2 ? 12 : -12), 210 - i * 26, 0));
+    const lGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lPts), 14, 1.5, 4, false);
+    const lMat = new THREE.MeshBasicMaterial({ color: 0xdff2ff, toneMapped: false }); lMat.userData.corDireta = true;
+    lightningMesh = new THREE.Mesh(lGeo, lMat);
+    lightningMesh.visible = false;
+    scene.add(lightningMesh);
+  } else if (layout === 'sky-viaduct') {
+    // 6. CIRCUITO CELESTE: Arranha-céus futuristas inclinados + Arcos com vinhas + Torre Espiral Ciano + Rampas de Salto!
+    const skyTex = criarTexturaJanelas('#394745', ['#bfe2d8', '#688a80', '#e6ecd0', '#2b3835'], 8, 28);
+    const bMat = new THREE.MeshStandardMaterial({ map: skyTex, color: 0xadb8a8, roughness: 0.74, metalness: 0.3 });
+    const vMat = new THREE.MeshStandardMaterial({ color: 0x3b5c2c, roughness: 0.92 });
+    const bCount = isMobileCT ? 26 : 44;
+    const bGeo = new THREE.BoxGeometry(1, 1, 1);
+    const bMesh = new THREE.InstancedMesh(bGeo, bMat, bCount);
+    const vMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.62, 0), vMat, bCount * 2);
+    const tmp = new THREE.Object3D();
+    for (let i = 0; i < bCount; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const s = 140 + (i / bCount) * (comprimento + 360);
+      const l = side * (62 + rand() * 145);
+      const w = 18 + rand() * 24, h = 110 + rand() * 145, d = 18 + rand() * 24;
+      const p = point(s, l, -42);
+      tmp.position.set(p.x, h * 0.38 - 32, p.z);
+      tmp.rotation.set((rand() - 0.5) * 0.22, rand() * Math.PI, side * (0.08 + rand() * 0.16));
+      tmp.scale.set(w, h, d); tmp.updateMatrix(); bMesh.setMatrixAt(i, tmp.matrix);
+      tmp.position.set(p.x - side * w * 0.35, h * 0.42 - 18, p.z);
+      tmp.scale.set(w * 0.55, 16, d * 0.55); tmp.updateMatrix(); vMesh.setMatrixAt(i * 2, tmp.matrix);
+      tmp.position.set(p.x + side * w * 0.25, h * 0.22 - 26, p.z);
+      tmp.scale.set(w * 0.48, 12, d * 0.48); tmp.updateMatrix(); vMesh.setMatrixAt(i * 2 + 1, tmp.matrix);
     }
-    for (let s = 480; s < comprimento - 200; s += 820) {
-      const tp = point(s, 10.6, 0);
-      const tower = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.8, 3.2), woodMat); base.position.y = 2.4;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.0, 1.8, 4), roofMat);
-      roof.position.y = 5.6; roof.rotation.y = Math.PI / 4;
-      tower.add(base, roof);
-      tower.position.set(tp.x, tp.y, tp.z);
-      scene.add(tower);
-      landmarks.push({ obj: tower, s });
+    bMesh.instanceMatrix.needsUpdate = true; bMesh.frustumCulled = false; bMesh.name = 'arranha-ceus-celeste';
+    vMesh.instanceMatrix.needsUpdate = true; vMesh.frustumCulled = false; vMesh.name = 'vinhas-arranha-ceus';
+    scene.add(bMesh, vMesh);
+
+    // Arcos de ruínas futuristas cruzando alto acima da pista
+    const archMat = new THREE.MeshStandardMaterial({ color: 0x626e62, roughness: 0.85, metalness: 0.15 });
+    const pGeo = new THREE.BoxGeometry(2.6, 22, 2.6), topGeo = new THREE.BoxGeometry(30, 3.0, 3.2);
+    for (let s = 340; s < comprimento - 150; s += 580) {
+      const c = point(s, 0, 0), a = point(s + 1, 0, 0);
+      const yaw = Math.atan2(a.x - c.x, a.z - c.z);
+      const g = new THREE.Group(); g.name = `arco-celeste-${s}`;
+      const pL = new THREE.Mesh(pGeo, archMat); pL.position.set(-13.5, 11, 0);
+      const pR = new THREE.Mesh(pGeo, archMat); pR.position.set(13.5, 11, 0);
+      const top = new THREE.Mesh(topGeo, archMat); top.position.set(0, 21, 0);
+      g.add(pL, pR, top); g.position.copy(c); g.rotation.y = yaw;
+      scene.add(g); landmarks.push({ obj: g, s });
+    }
+
+    // Torre Espiral Central acompanhando o horizonte com feixe vertical de energia ciano!
+    spireGroup = new THREE.Group(); spireGroup.name = 'torre-energia-ciano';
+    const spMat = new THREE.MeshStandardMaterial({ color: 0x7a908c, roughness: 0.45, metalness: 0.55 });
+    const beamMatC = new THREE.MeshBasicMaterial({ color: 0x26f2ff, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    beamMatC.userData.corDireta = true;
+    const spBody = new THREE.Mesh(new THREE.ConeGeometry(28, 220, 6), spMat); spBody.position.y = 65;
+    const spBeam = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 8.5, 520, 8, 1, true), beamMatC); spBeam.position.y = 220;
+    spireGroup.add(spBody, spBeam);
+    scene.add(spireGroup);
+
+    // Rampas de Salto neon ciano na pista (com física vertical real de voo!)
+    const rCanvas = document.createElement('canvas'); rCanvas.width = 128; rCanvas.height = 256;
+    const rCtx = rCanvas.getContext('2d');
+    rCtx.fillStyle = '#18242e'; rCtx.fillRect(0, 0, 128, 256);
+    rCtx.strokeStyle = '#26f2ff'; rCtx.lineWidth = 10;
+    for (let y = 220; y > 20; y -= 44) {
+      rCtx.beginPath(); rCtx.moveTo(16, y); rCtx.lineTo(64, y - 26); rCtx.lineTo(112, y); rCtx.stroke();
+    }
+    const rTex = new THREE.CanvasTexture(rCanvas); rTex.encoding = THREE.sRGBEncoding;
+    const rMat = new THREE.MeshBasicMaterial({ map: rTex, toneMapped: false }); rMat.userData.corDireta = true;
+    const rGeo = new THREE.BoxGeometry(5.6, 0.35, 9.5);
+    for (let s = 260; s < comprimento - 240; s += 380) {
+      const side = (Math.floor(s / 380) % 2 === 0) ? 2.4 : -2.4;
+      const p = point(s, side, alturaAsfalto(s, side) + 0.55);
+      const a = point(s + 1, side, alturaAsfalto(s + 1, side) + 0.55);
+      const yaw = Math.atan2(a.x - p.x, a.z - p.z);
+      const m = new THREE.Mesh(rGeo, rMat);
+      m.position.copy(p); m.rotation.order = 'YXZ'; m.rotation.set(-0.16, yaw, 0);
+      m.name = `rampa-salto-${s}`;
+      scene.add(m);
+      ramps.push({ mesh: m, s, side });
+      landmarks.push({ obj: m, s });
     }
   }
 
@@ -704,7 +920,7 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
   }
 
   function update(t, dt, state, onHazardHit, onNearMiss) {
-    // Atualiza clima (chuva / pétalas)
+    // Atualiza clima (chuva / neve / pétalas)
     if (weatherParticles) {
       const pos = weatherParticles.geometry.attributes.position;
       const base = point(state.s + 12, state.side, 0);
@@ -715,6 +931,10 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
         if (weatherType === 'rain') {
           y -= 28 * dt;
           if (y < 0) y = 18;
+        } else if (weatherType === 'snow') {
+          y -= 2.4 * dt;
+          x += Math.sin(t * 1.6 + i) * 1.2 * dt;
+          if (y < 0) y = 18;
         } else {
           y -= 1.6 * dt;
           x += Math.sin(t * 2 + i) * 1.8 * dt;
@@ -723,6 +943,37 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
         pos.setXY(i, x, y);
       }
       pos.needsUpdate = true;
+    }
+
+    // Animação da Aurora Boreal 3D (acompanhando o carro no horizonte)
+    if (auroraGroup) {
+      const hz = point(state.s + 380, 0, 0);
+      auroraGroup.position.set(hz.x, 0, hz.z);
+      auroraGroup.children.forEach((rb, i) => {
+        rb.position.y = 118 + i * 22 + Math.sin(t * 0.45 + i) * 10;
+      });
+    }
+    // Torre central com feixe de energia ciano no Circuito Celeste
+    if (spireGroup) {
+      const hz = point(state.s + 380, 0, 0);
+      spireGroup.position.set(hz.x, -40, hz.z);
+    }
+    // Faróis giratórios na tempestade
+    for (const piv of rotatingBeams) piv.rotation.y = t * 1.1;
+    // Relâmpagos dinâmicos na tempestade
+    if (lightningMesh && !state.menu) {
+      lightningTimer -= dt;
+      if (lightningTimer <= 0) {
+        lightningTimer = 4.5 + rand() * 5.0;
+        lightningActive = 0.18;
+        const lp = point(state.s + 310, (rand() - 0.5) * 160, 0);
+        lightningMesh.position.set(lp.x, 0, lp.z);
+        lightningMesh.visible = true;
+        if (onLightning) onLightning();
+      } else if (lightningActive > 0) {
+        lightningActive -= dt;
+        if (lightningActive <= 0) lightningMesh.visible = false;
+      }
     }
 
     // Luzes piscantes dos faróis / alertas + distance culling dos marcos e barricadas
@@ -796,6 +1047,7 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
   return {
     traffic,
     barricades,
+    ramps,
     setTrafficEnabled,
     isTrafficEnabled: () => trafficEnabled,
     reset,

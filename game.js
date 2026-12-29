@@ -1,58 +1,71 @@
 // Todas as distâncias e velocidades internas usam metros e segundos.
 const PISTAS_RALI = {
   'costa-pos-chuva': {
-    nome: 'Costa após a chuva', regiao: 'VERÃO AZUL PÓS-CHUVA', tipo: 'costeira', comprimento: 4800, seed: 0x527a1,
+    nome: 'Costa após a chuva', regiao: 'COSTA JAPONESA ESPELHADA', tipo: 'costeira', comprimento: 4800, seed: 0x527a1,
     curva: { a: 36, p: 205, b: 18, q: 82, c: .62, r: 185, d: .42, t: 69 },
     elevacao: [[0,24],[220,20],[520,5],[920,3],[1250,10],[1560,5],[1860,16],[2140,7],[2480,14],[2850,4],[3250,18],[3650,6],[4050,15],[4450,5],[4800,9]],
-    clima: { tint: 0xf9fcff, exposure: 0.94, saturation: 1.06, waterShallow: 0x4ebeb3, waterDeep: 0x095179, fogTint: 0x437796 }
-  },
-  'serra-do-mar': {
-    nome: 'Serra do mar', regiao: 'OUTONO DOURADO', tipo: 'costeira', comprimento: 6400, seed: 0x8ac31,
-    curva: { a: 48, p: 172, b: 19, q: 63, c: 1.1, r: 148, d: .38, t: 51 },
-    elevacao: [[0,34],[330,25],[680,6],[1080,4],[1420,15],[1780,6],[2100,19],[2450,6],[2800,13],[3200,22],[3620,7],[4050,18],[4480,5],[4920,24],[5400,9],[5900,16],[6400,7]],
     clima: {
-      tint: 0xffefd4, exposure: 0.95, saturation: 1.12, waterShallow: 0x3b9296, waterDeep: 0x0f3758, fogTint: 0x9c7c60,
-      groundLeft: 0x9a8446, groundRight: 0x7e7a6e, treeColors: [0xf29538, 0xd85a26, 0xe8bd3a],
-      sky: { zenith: [0.06, 0.14, 0.42], horizon: [0.65, 0.42, 0.24], cloudShade: [0.22, 0.20, 0.28], cloudLight: [1.95, 1.38, 0.92], sunAzimuth: 1.25, sunHeight: 0.32, sunColor: [1.1, 0.78, 0.42] }
-    }
-  },
-  'porto-azul': {
-    nome: 'Porto azul', regiao: 'PORTO E FARÓIS', tipo: 'costeira', comprimento: 5400, seed: 0x3e91b,
-    curva: { a: 20, p: 238, b: 13, q: 97, c: .3, r: 205, d: .22, t: 79 },
-    elevacao: [[0,19],[300,14],[680,4],[1040,9],[1380,3],[1740,16],[2080,6],[2350,3],[2760,11],[3180,4],[3600,15],[4050,5],[4500,12],[4950,4],[5400,7]],
-    clima: {
-      tint: 0xf4fbff, exposure: 0.98, saturation: 1.10, waterShallow: 0x45cad8, waterDeep: 0x064482, fogTint: 0x568eb8,
-      sky: { zenith: [0.01, 0.16, 0.72], horizon: [0.30, 0.56, 0.68], cloudShade: [0.16, 0.26, 0.44], cloudLight: [1.95, 1.82, 1.65], sunAzimuth: 1.5, sunHeight: 0.68, sunColor: [1.0, 0.96, 0.88] }
-    }
-  },
-  'falésias-do-norte': {
-    nome: 'Falésias do norte', regiao: 'TEMPESTADE E CHUVA', tipo: 'costeira', comprimento: 6000, seed: 0x427bd,
-    curva: { a: 34, p: 164, b: 22, q: 58, c: .9, r: 137, d: .62, t: 53 },
-    elevacao: [[0,29],[330,18],[720,5],[1030,12],[1400,4],[1760,18],[2100,7],[2470,16],[2900,6],[3360,21],[3800,8],[4250,15],[4720,4],[5180,17],[5600,6],[6000,8]],
-    clima: {
-      tint: 0xd9e6f0, exposure: 0.84, saturation: 0.88, waterShallow: 0x2c6670, waterDeep: 0x0a2136, fogTint: 0x3b4d5e,
-      groundLeft: 0x4c6244, groundRight: 0x5a6368, treeColors: [0x4c6652, 0x3a5242, 0x58705c],
-      sky: { zenith: [0.04, 0.07, 0.14], horizon: [0.14, 0.19, 0.26], cloudShade: [0.05, 0.07, 0.11], cloudLight: [0.42, 0.48, 0.56], sunAzimuth: 1.2, sunHeight: 0.28, sunColor: [0.55, 0.65, 0.8] }
-    }
-  },
-  'baia-verde': {
-    nome: 'Baía verde', regiao: 'PRAIA TROPICAL', tipo: 'costeira', comprimento: 5000, seed: 0x6bd52,
-    curva: { a: 27, p: 194, b: 12, q: 74, c: .8, r: 132, d: .42, t: 47 },
-    elevacao: [[0,22],[280,15],[620,3],[980,6],[1340,14],[1680,4],[1980,12],[2400,5],[2850,16],[3320,6],[3780,13],[4250,4],[4650,11],[5000,5]],
-    clima: {
-      tint: 0xf7fff8, exposure: 0.96, saturation: 1.16, waterShallow: 0x30e0b2, waterDeep: 0x066875, fogTint: 0x439aa0,
-      beachSand: true, groundRight: 0xd9c28a, groundLeft: 0x7cb856,
-      sky: { zenith: [0.01, 0.22, 0.72], horizon: [0.22, 0.62, 0.64], cloudShade: [0.15, 0.28, 0.46], cloudLight: [1.9, 1.75, 1.52], sunAzimuth: 1.55, sunHeight: 0.74, sunColor: [1.0, 0.95, 0.82] }
+      layout: 'coastal', centerLine: 'yellow',
+      tint: 0xf9fcff, exposure: 0.94, saturation: 1.08, waterShallow: 0x4ebeb3, waterDeep: 0x095179, fogTint: 0x5c96b8,
+      mountainColors: { forestA: 0x0f3b3c, forestB: 0x3b7a40, rockA: 0x1e3547, rockB: 0x52707a, fogA: 0x3b7ea6, fogB: 0x89bad4 }
     }
   },
   'rota-panoramica': {
-    nome: 'Rota panorâmica', regiao: 'PÔR DO SOL SAKURA', tipo: 'costeira', comprimento: 7500, seed: 0x9f31d,
+    nome: 'Crepúsculo Sakura', regiao: 'PÔR DO SOL & CIDADE NEON', tipo: 'costeira', comprimento: 7500, seed: 0x9f31d,
     curva: { a: 42, p: 188, b: 16, q: 71, c: .95, r: 162, d: .48, t: 57 },
     elevacao: [[0,30],[360,22],[780,5],[1200,12],[1620,4],[2080,20],[2560,6],[3040,15],[3520,5],[4000,23],[4500,7],[5000,18],[5500,5],[6000,21],[6500,8],[7000,14],[7500,6]],
     clima: {
-      tint: 0xffe4d6, exposure: 0.95, saturation: 1.15, waterShallow: 0x5c8eb8, waterDeep: 0x162d54, fogTint: 0x8e5d7c,
-      groundLeft: 0x7c965c, groundRight: 0x7d6c7a, treeColors: [0xffb7d5, 0xffd6e8, 0xf282b4],
-      sky: { zenith: [0.09, 0.08, 0.34], horizon: [0.82, 0.34, 0.28], cloudShade: [0.24, 0.14, 0.28], cloudLight: [2.05, 1.15, 0.96], sunAzimuth: 1.32, sunHeight: 0.24, sunColor: [1.25, 0.68, 0.42] }
+      layout: 'sakura-dusk', centerLine: 'double-white',
+      tint: 0xffe4d6, exposure: 0.96, saturation: 1.16, waterShallow: 0x5c80b8, waterDeep: 0x1a2654, fogTint: 0x8a587e,
+      groundLeft: 0x625a7c, groundRight: 0x6f5d78, treeColors: [0xffb7d5, 0xffd6e8, 0xf282b4],
+      mountainColors: { forestA: 0x261f47, forestB: 0x5b3b6e, rockA: 0x36244a, rockB: 0x7c5070, fogA: 0x8c557a, fogB: 0xd98f88, low: 0x2b1c40, high: 0x824c68 },
+      sky: { zenith: [0.09, 0.08, 0.34], horizon: [0.88, 0.38, 0.28], cloudShade: [0.24, 0.14, 0.28], cloudLight: [2.10, 1.18, 0.94], sunAzimuth: 1.32, sunHeight: 0.22, sunColor: [1.3, 0.72, 0.44] }
+    }
+  },
+  'porto-azul': {
+    nome: 'Aurora da Meia-Noite', regiao: 'NOITE, AURORA & CIDADE', tipo: 'costeira', comprimento: 5400, seed: 0x3e91b,
+    curva: { a: 28, p: 215, b: 15, q: 88, c: .45, r: 190, d: .28, t: 74 },
+    elevacao: [[0,26],[300,19],[680,7],[1040,14],[1380,6],[1740,18],[2080,8],[2350,5],[2760,15],[3180,6],[3600,18],[4050,7],[4500,14],[4950,6],[5400,9]],
+    clima: {
+      layout: 'aurora-night', centerLine: 'orange', night: true,
+      tint: 0xd4ecff, exposure: 0.92, saturation: 1.18, waterShallow: 0x0b2a4a, waterDeep: 0x040d20, fogTint: 0x0e1a36,
+      groundLeft: 0x241828, groundRight: 0x161b2a, groundEdge: 0x222030, treeColors: [0x9e1b3e, 0xc22a5a, 0x6e1330],
+      mountainColors: { forestA: 0x070d20, forestB: 0x132642, rockA: 0x0b1228, rockB: 0x1e2e4c, fogA: 0x0c1933, fogB: 0x1c3a5c, low: 0x060b1c, high: 0x16314a },
+      sky: { night: true, stars: true, aurora: true, zenith: [0.008, 0.018, 0.068], horizon: [0.06, 0.09, 0.14], cloudShade: [0.02, 0.04, 0.08], cloudLight: [0.10, 0.24, 0.28], sunAzimuth: 1.4, sunHeight: 0.12, sunColor: [0.22, 0.45, 0.55] }
+    }
+  },
+  'serra-do-mar': {
+    nome: 'Primeira Neve', regiao: 'VILA ALPINA & NEVE FRESCA', tipo: 'costeira', comprimento: 6400, seed: 0x8ac31,
+    curva: { a: 44, p: 178, b: 18, q: 66, c: .95, r: 152, d: .36, t: 54 },
+    elevacao: [[0,34],[330,25],[680,6],[1080,4],[1420,15],[1780,6],[2100,19],[2450,6],[2800,13],[3200,22],[3620,7],[4050,18],[4480,5],[4920,24],[5400,9],[5900,16],[6400,7]],
+    clima: {
+      layout: 'alpine-snow', centerLine: 'orange',
+      tint: 0xf4f9ff, exposure: 0.96, saturation: 1.02, waterShallow: 0x3b7fa6, waterDeep: 0x14385c, fogTint: 0xa4c6de,
+      groundLeft: 0xf2f7fc, groundRight: 0xeaf2fa, groundEdge: 0xf7fbff,
+      mountainColors: { snowCaps: true, forestA: 0x1e3848, forestB: 0x3d5c6e, rockA: 0x304254, rockB: 0x627c94, fogA: 0x86aec9, fogB: 0xcfe4f5, low: 0x365068, high: 0xdcebf7 },
+      sky: { zenith: [0.16, 0.40, 0.78], horizon: [0.68, 0.80, 0.90], cloudShade: [0.46, 0.54, 0.68], cloudLight: [1.85, 1.72, 1.56], sunAzimuth: 1.48, sunHeight: 0.50, sunColor: [1.0, 0.93, 0.84] }
+    }
+  },
+  'falésias-do-norte': {
+    nome: 'Tempestade nas Falésias', regiao: 'RAIOS, CHUVA & FAROL', tipo: 'costeira', comprimento: 6000, seed: 0x427bd,
+    curva: { a: 34, p: 164, b: 22, q: 58, c: .9, r: 137, d: .62, t: 53 },
+    elevacao: [[0,29],[330,18],[720,5],[1030,12],[1400,4],[1760,18],[2100,7],[2470,16],[2900,6],[3360,21],[3800,8],[4250,15],[4720,4],[5180,17],[5600,6],[6000,8]],
+    clima: {
+      layout: 'storm-cliff', centerLine: 'yellow',
+      tint: 0xd4e4f2, exposure: 0.84, saturation: 0.88, waterShallow: 0x204252, waterDeep: 0x061322, fogTint: 0x2c3c4c,
+      groundLeft: 0x383e44, groundRight: 0x3a4248, groundEdge: 0x4a5258, treeColors: [0x2a3d34, 0x1e2e28, 0x364a40],
+      mountainColors: { forestA: 0x0d151e, forestB: 0x1e2c36, rockA: 0x141a22, rockB: 0x36424c, fogA: 0x223040, fogB: 0x3c5064, low: 0x0d141c, high: 0x2c3a48 },
+      sky: { zenith: [0.03, 0.055, 0.11], horizon: [0.12, 0.17, 0.24], cloudShade: [0.04, 0.06, 0.09], cloudLight: [0.38, 0.44, 0.52], sunAzimuth: 1.2, sunHeight: 0.26, sunColor: [0.5, 0.62, 0.78] }
+    }
+  },
+  'baia-verde': {
+    nome: 'Circuito Celeste', regiao: 'VIADUTO ACIMA DAS NUVENS', tipo: 'costeira', comprimento: 5000, seed: 0x6bd52,
+    curva: { a: 30, p: 196, b: 14, q: 76, c: .75, r: 138, d: .38, t: 50 },
+    elevacao: [[0,32],[280,26],[620,18],[980,24],[1340,30],[1680,19],[1980,27],[2400,20],[2850,31],[3320,21],[3780,28],[4250,18],[4650,25],[5000,20]],
+    clima: {
+      layout: 'sky-viaduct', centerLine: 'cyan-none',
+      tint: 0xfefbe8, exposure: 1.0, saturation: 1.12, fogTint: 0xbac48c,
+      sky: { zenith: [0.22, 0.44, 0.48], horizon: [0.76, 0.74, 0.46], cloudShade: [0.52, 0.56, 0.36], cloudLight: [2.05, 1.92, 1.38], sunAzimuth: 1.52, sunHeight: 0.58, sunColor: [1.15, 1.05, 0.68] }
     }
   }
 };
@@ -328,11 +341,11 @@ function formatTime(ms) {
     carro.add(sombraCarro);
   }
 
-  const reflexoPlanar = etapas.etapa07 ? criarEtapa7(THREE, renderer, scene, camera, etapas.etapa13 ? 0 : center(900).y - .24, etapas.etapa13) : null;
-  const espelhoRua = paisagemCosteira && etapas.etapa15 ? criarEtapa7(THREE, renderer, scene, camera, 0, true, true) : null;
+  const reflexoPlanar = etapas.etapa07 && (!paisagemCosteira || paisagemCosteira.sea) ? criarEtapa7(THREE, renderer, scene, camera, etapas.etapa13 ? 0 : center(900).y - .24, etapas.etapa13) : null;
+  const espelhoRua = paisagemCosteira && etapas.etapa15 && pista.clima?.layout !== 'sky-viaduct' ? criarEtapa7(THREE, renderer, scene, camera, 0, true, true) : null;
   if (espelhoRua) espelhoRua.aplicar(paisagemCosteira.road.material, false);
   if (reflexoPlanar) {
-    if (etapas.etapa13 && paisagemCosteira) {
+    if (etapas.etapa13 && paisagemCosteira && paisagemCosteira.sea) {
       const waterGeometry = paisagemCosteira.sea.geometry;
       waterGeometry.setAttribute('geloE7', waterGeometry.getAttribute('surfaceEtapa3'));
       waterGeometry.setAttribute('estradaE7', waterGeometry.getAttribute('roadCoordEtapa2'));
@@ -429,10 +442,12 @@ function formatTime(ms) {
     roll: 0, pitchOffset: 0, gear: 1, rpm: 0,
     drifting: false, nitroActive: false, inPuddle: false, offRoad: false,
     raceTimeMs: 0, paused: false, countdown: 0, sectorReached: 0,
+    jumpY: 0, jumpVy: 0, airborne: false,
     cameraMode: 0 // 0: chase, 1: hood, 2: bumper
   };
   const CAM_SHORT = ['PERSEG.', 'CAPÔ', 'P-CHOQUE'];
   const audio = typeof criarAudioRali === 'function' ? criarAudioRali() : null;
+  if (audio && audio.setBiome) audio.setBiome(pista.clima?.layout || 'coastal');
   const hud = typeof criarHudAAA === 'function' ? criarHudAAA() : null;
   const mundoVivo = etapas.etapa13 && typeof criarMundoVivo === 'function' ? criarMundoVivo(THREE, scene, point, audio) : null;
   if (mundoVivo) {
@@ -440,10 +455,16 @@ function formatTime(ms) {
     for (const r of rivals) mundoVivo.anexarEfeitosCarro(r.car);
   }
 
+  let lightningFlash = 0;
   const cenarioTrafego = etapas.etapa13 && typeof criarCenarioETrafego === 'function'
     ? criarCenarioETrafego(THREE, scene, point, alturaAsfalto, L, seed, pistaId, audio, {
+        clima: pista.clima,
         materiaisRali,
         sombraMaterial,
+        onLightning: () => {
+          lightningFlash = 0.72;
+          if (audio && audio.playThunder) audio.playThunder();
+        },
         prepararMaterial: (material, surfaceType = 4) => {
           if (!material || material.userData.corDireta || material.userData.semLuzCena) return;
           if (reflexo && !material.userData.etapa3) reflexo.apply(material, material.userData.surfaceType === undefined ? surfaceType : material.userData.surfaceType);
@@ -663,6 +684,7 @@ function formatTime(ms) {
     state.s = 0; state.side = state.online ? laneForSeat(state.seat) : 0; state.speed = 0; state.finished = false;
     state.steer = 0; state.vSide = 0; state.driftAngle = 0; state.nitro = 40;
     state.roll = 0; state.pitchOffset = 0; state.gear = 1; state.rpm = 0;
+    state.jumpY = 0; state.jumpVy = 0; state.airborne = false;
     state.raceTimeMs = 0; state.sectorReached = 0; state.paused = false; state.trauma = 0;
     if (controls) controls.clearKeys();
     const starts = [[28,-3],[55,2.7],[84,0]];
@@ -845,6 +867,7 @@ function formatTime(ms) {
       if (controls) {
         controls.step(state, dt, {
           coastal: etapas.etapa13,
+          icy: pista.clima?.layout === 'alpine-snow',
           length: L,
           half,
           curvature: curveNow,
@@ -855,6 +878,30 @@ function formatTime(ms) {
         const off = Math.abs(state.side) > half - 1;
         state.speed += ((off ? 16 : 30) - state.speed) * Math.min(1, dt * .4);
         state.s = Math.min(L, state.s + state.speed * dt);
+      }
+
+      // Rampas de salto com física vertical de voo (Circuito Celeste!)
+      if (cenarioTrafego && cenarioTrafego.ramps && cenarioTrafego.ramps.length) {
+        for (const ramp of cenarioTrafego.ramps) {
+          if (!state.airborne && state.speed > 18 && Math.abs(state.s - ramp.s) < 4.5 && Math.abs(state.side - ramp.side) < 3.4) {
+            state.jumpVy = 9.5 + Math.min(5.5, state.speed * 0.08);
+            state.airborne = true;
+            state.nitro = Math.min(100, (state.nitro || 0) + 12);
+            if (hud && hud.showToast) hud.showToast('SALTO CELESTE! +12 N₂O', 1.4);
+            if (audio && audio.playJump) audio.playJump();
+            break;
+          }
+        }
+      }
+      if (state.airborne || state.jumpY > 0) {
+        state.jumpVy -= 22 * dt;
+        state.jumpY += state.jumpVy * dt;
+        if (state.jumpY <= 0) {
+          state.jumpY = 0;
+          state.jumpVy = 0;
+          state.airborne = false;
+          state.trauma = Math.min(1, (state.trauma || 0) + 0.32);
+        }
       }
 
       // Estouro de escapamento + blow-off ao subir de marcha em alta rotação
@@ -1011,6 +1058,10 @@ function formatTime(ms) {
       const mbNorm = Math.min(1, Math.max(0, (state.speed - 28) / 40));
       grade.setMotion(state.menu ? 0 : mbNorm, (!state.menu && state.nitroActive) ? 1 : 0);
     }
+    if (grade && grade.setFlash) {
+      if (lightningFlash > 0) lightningFlash = Math.max(0, lightningFlash - dt * 3.8);
+      grade.setFlash(state.menu ? 0 : lightningFlash);
+    }
     if (Math.abs(targetFov - camera.fov) > 0.05) {
       camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-dt * 4));
       camera.updateProjectionMatrix();
@@ -1020,7 +1071,9 @@ function formatTime(ms) {
     const inBumperCam = !state.menu && !perto && state.cameraMode === 2;
     player.visible = !inBumperCam;
     if (windshieldEl) windshieldEl.hidden = !inHoodCam;
-    place(player, state.s, state.side, state.steer, state.driftAngle, state.roll, state.pitchOffset);
+    const jumpPitch = state.airborne ? Math.max(-0.22, Math.min(0.26, state.jumpVy * 0.025)) : 0;
+    place(player, state.s, state.side, state.steer, state.driftAngle, state.roll, state.pitchOffset + jumpPitch);
+    if (state.jumpY > 0) player.position.y += state.jumpY;
     if (mundoVivo) {
       mundoVivo.atualizarEfeitosCarro(player, state.nitroActive, state.braking, dt);
       for (const r of rivals) {
@@ -1095,6 +1148,10 @@ function formatTime(ms) {
         : point(state.s + (etapas.etapa13 ? 19 : 15), state.side * .35, etapas.etapa13 ? 1.45 : 1);
       if (camera.position.distanceTo(cp) > 12) camera.position.copy(cp);
       camera.position.lerp(cp, 1 - Math.exp(-dt * (etapas.etapa13 ? 10 : 4)));
+    }
+    if (state.jumpY > 0 && !state.menu && state.cameraMode === 0) {
+      camera.position.y += state.jumpY * 0.85;
+      look.y += state.jumpY * 0.65;
     }
     if ((state.trauma || 0) > 0) {
       state.trauma = Math.max(0, state.trauma - dt * 2.4);
