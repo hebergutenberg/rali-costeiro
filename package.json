@@ -1,0 +1,12 @@
+{
+  "name": "rali-costeiro",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Rali costeiro em Three.js com salas multiplayer locais.",
+  "scripts": {
+    "start": "node server.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
