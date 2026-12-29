@@ -112,7 +112,8 @@ function lerHdrEtapa5(buffer) {
 }
 
 function criarEtapa5(THREE, renderer, scene, etapa6 = false, camera = null, cinematica=false, clima=null) {
-  const shadowResolution = 1024;
+  const isMobileE5 = Boolean(window.RALI_MOBILE);
+  const shadowResolution = isMobileE5 ? 512 : 1024;
   const shadow = new THREE.WebGLRenderTarget(shadowResolution,shadowResolution,{stencilBuffer:false});
   shadow.depthTexture = new THREE.DepthTexture(shadowResolution,shadowResolution,THREE.UnsignedIntType);
   const shadowCamera = new THREE.OrthographicCamera(-38,38,38,-38,.3,210);
@@ -225,6 +226,15 @@ function criarEtapa5(THREE, renderer, scene, etapa6 = false, camera = null, cine
         #define CUBEUV_TEXEL_HEIGHT cubeSizeE5.y
         #define CUBEUV_MAX_MIP cubeSizeE5.z
         #include <cube_uv_reflection_fragment>`}
+        ${isMobileE5?`
+        float filtrarE6(sampler2D mapa, vec3 p) {
+          vec2 t = vec2(1.35 / 512.);
+          float lit = step(p.z - .0006, texture2D(mapa, p.xy + vec2(-t.x, -t.y)).r);
+          lit += step(p.z - .0006, texture2D(mapa, p.xy + vec2( t.x, -t.y)).r);
+          lit += step(p.z - .0006, texture2D(mapa, p.xy + vec2(-t.x,  t.y)).r);
+          lit += step(p.z - .0006, texture2D(mapa, p.xy + vec2( t.x,  t.y)).r);
+          return lit * 0.25;
+        }`:`
         float filtrarE6(sampler2D mapa, vec3 p) {
           float bloqueio=0., quantos=0.;
           for(int i=0;i<12;i++) {
@@ -243,7 +253,7 @@ function criarEtapa5(THREE, renderer, scene, etapa6 = false, camera = null, cine
             lit+=step(p.z-.00035,texture2D(mapa,p.xy+offset).r);
           }
           return lit/16.;
-        }
+        }`}
         float visibilidadeSolE5(vec3 geometricNormal) {
           if(sombraAtivaE5<0.5)return 1.;
           vec3 p=(matrizSombraE5*vec4(mundoE5+geometricNormal*.1,1.)).xyz*.5+.5;
@@ -302,8 +312,14 @@ function criarEtapa5(THREE, renderer, scene, etapa6 = false, camera = null, cine
       return result;
     }
     scene.background=null;
+    const hiddenGrass=[];
     scene.traverse(object=>{
       if(!object.isMesh || !object.material)return;
+      if(isMobileE5 && object.visible && object.name && (object.name.startsWith('capim-em-bloco-') || object.name.startsWith('flores-'))){
+        hiddenGrass.push(object);
+        object.visible=false;
+        return;
+      }
       const previous=object.material;restored.push([object,previous]);
       object.material=Array.isArray(previous)?previous.map(materialSombra):materialSombra(previous);
     });
@@ -316,7 +332,7 @@ function criarEtapa5(THREE, renderer, scene, etapa6 = false, camera = null, cine
       if(etapa6){
         const right=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,0);
         const up=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1);
-        const texel=2*extent/1024;
+        const texel=2*extent/shadowResolution;
         for(const axis of [right,up]) {
           const v=camera.position.dot(axis);
           camera.position.addScaledVector(axis,Math.round(v/texel)*texel-v);
@@ -332,6 +348,7 @@ function criarEtapa5(THREE, renderer, scene, etapa6 = false, camera = null, cine
     } finally {
       renderer.setRenderTarget(null);
       for(const [object,material] of restored)object.material=material;
+      for(const g of hiddenGrass)g.visible=true;
       scene.overrideMaterial=previousOverride;scene.background=background;
     }
     uniforms.sombraAtivaE5.value=1;

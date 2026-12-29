@@ -34,9 +34,11 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
   const rand = () => ((rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0) / 4294967296);
 
   // --- 1. MARCOS 3D EXCLUSIVOS POR BIOMA ---
+  const isMobileCT = Boolean(window.RALI_MOBILE);
   let weatherParticles = null;
   let weatherType = null;
   let beaconLights = [];
+  const landmarks = [];
 
   if (pistaId === 'rota-panoramica') {
     // Portais Torii japoneses vermelhos + pétalas Sakura flutuando!
@@ -46,6 +48,7 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
     const beamTopGeo = new THREE.BoxGeometry(19.2, 0.62, 0.85);
     const beamCapGeo = new THREE.BoxGeometry(20.6, 0.34, 1.05);
     const beamLowGeo = new THREE.BoxGeometry(16.8, 0.44, 0.56);
+    const tabletGeo = new THREE.BoxGeometry(0.9, 1.35, 0.25);
     for (let s = 320; s < comprimento - 250; s += 560) {
       const c = point(s, 0, 0), a = point(s + 1, 0, 0);
       const yaw = Math.atan2(a.x - c.x, a.z - c.z);
@@ -56,16 +59,17 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
       const b1 = new THREE.Mesh(beamTopGeo, toriiRed); b1.position.set(0, 7.4, 0);
       const bCap = new THREE.Mesh(beamCapGeo, toriiDark); bCap.position.set(0, 7.82, 0);
       const b2 = new THREE.Mesh(beamLowGeo, toriiRed); b2.position.set(0, 5.9, 0);
-      const tablet = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.35, 0.25), toriiDark);
+      const tablet = new THREE.Mesh(tabletGeo, toriiDark);
       tablet.position.set(0, 6.65, 0);
       g.add(pL, pR, b1, bCap, b2, tablet);
       g.position.copy(c);
       g.rotation.y = yaw;
       scene.add(g);
+      landmarks.push({ obj: g, s });
     }
     // Pétalas Sakura
     weatherType = 'petals';
-    const count = 240, arr = new Float32Array(count * 3);
+    const count = isMobileCT ? 110 : 240, arr = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       arr[i * 3] = (rand() - 0.5) * 38;
       arr[i * 3 + 1] = rand() * 14;
@@ -77,66 +81,95 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
     weatherParticles.frustumCulled = false;
     scene.add(weatherParticles);
   } else if (pistaId === 'baia-verde') {
-    // Palmeiras tropicais + guarda-sóis coloridos na faixa de areia
+    // Palmeiras tropicais em InstancedMesh (de ~1.500 draw calls para apenas 2!) + guarda-sóis
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7b5d3c, roughness: 0.92 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x35a843, roughness: 0.65, side: THREE.DoubleSide });
     const frondGeo = new THREE.ConeGeometry(0.42, 3.6, 4);
     frondGeo.scale(1, 1, 0.22);
     frondGeo.rotateX(Math.PI * 0.42);
     const trunkGeo = new THREE.CylinderGeometry(0.14, 0.26, 8.2, 6);
+    const palmTrunks = [], palmFronds = [];
+    const umbPoleGeo = new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6);
+    const umbTopGeo = new THREE.ConeGeometry(2.1, 0.65, 8);
+    const umbPoleMat = new THREE.MeshStandardMaterial({ color: 0xeaeaea });
+    const umbTopMats = [0xff4b4b, 0xffce22, 0x22b8ff, 0x28d17c].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
+    const tmpP = new THREE.Object3D(), tmpC = new THREE.Object3D();
     for (let s = 45; s < comprimento - 40; s += 34) {
       for (const side of [-1, 1]) {
         if (rand() < 0.32) continue;
         const l = side * (side > 0 ? (10.2 + rand() * 3.8) : (9.2 + rand() * 6.0));
         const pos = point(s + rand() * 8, l, -0.2);
-        const palm = new THREE.Group();
-        const t = new THREE.Mesh(trunkGeo, trunkMat);
-        t.position.y = 4.0;
-        t.rotation.z = side * (0.08 + rand() * 0.14);
-        palm.add(t);
-        const top = new THREE.Group();
-        top.position.set(-side * 0.6, 7.8, 0);
-        for (let k = 0; k < 7; k++) {
-          const f = new THREE.Mesh(frondGeo, leafMat);
-          f.rotation.y = (k / 7) * Math.PI * 2 + rand() * 0.2;
-          f.position.set(Math.sin(f.rotation.y) * 1.3, 0.1, Math.cos(f.rotation.y) * 1.3);
-          top.add(f);
-        }
-        palm.add(top);
         const sc = 0.8 + rand() * 0.45;
-        palm.scale.setScalar(sc);
-        palm.position.copy(pos);
-        scene.add(palm);
+        const tilt = side * (0.08 + rand() * 0.14);
+        tmpP.position.set(pos.x, pos.y + 4.0 * sc, pos.z);
+        tmpP.rotation.set(0, 0, tilt);
+        tmpP.scale.setScalar(sc);
+        tmpP.updateMatrix();
+        palmTrunks.push(tmpP.matrix.clone());
+        const topX = pos.x - side * 0.6 * sc, topY = pos.y + 7.8 * sc, topZ = pos.z;
+        for (let k = 0; k < 7; k++) {
+          const ry = (k / 7) * Math.PI * 2 + rand() * 0.2;
+          tmpC.position.set(topX + Math.sin(ry) * 1.3 * sc, topY + 0.1 * sc, topZ + Math.cos(ry) * 1.3 * sc);
+          tmpC.rotation.set(0, ry, 0);
+          tmpC.scale.setScalar(sc);
+          tmpC.updateMatrix();
+          palmFronds.push(tmpC.matrix.clone());
+        }
       }
       // Guarda-sóis coloridos na areia (direita)
       if (s % 68 === 45) {
         const uPos = point(s, 18 + rand() * 8, -0.4);
         const umb = new THREE.Group();
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6), new THREE.MeshStandardMaterial({ color: 0xeaeaea }));
+        const pole = new THREE.Mesh(umbPoleGeo, umbPoleMat);
         pole.position.y = 1.4;
-        const top = new THREE.Mesh(new THREE.ConeGeometry(2.1, 0.65, 8), new THREE.MeshStandardMaterial({ color: [0xff4b4b, 0xffce22, 0x22b8ff, 0x28d17c][Math.floor(rand() * 4)], roughness: 0.7 }));
+        const top = new THREE.Mesh(umbTopGeo, umbTopMats[Math.floor(rand() * 4)]);
         top.position.y = 2.75;
         umb.add(pole, top);
         umb.position.copy(uPos);
         scene.add(umb);
+        landmarks.push({ obj: umb, s });
       }
     }
+    if (palmTrunks.length) {
+      const tMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, palmTrunks.length);
+      palmTrunks.forEach((m, i) => tMesh.setMatrixAt(i, m));
+      tMesh.instanceMatrix.needsUpdate = true;
+      tMesh.name = 'palmeiras-troncos-inst';
+      tMesh.frustumCulled = false;
+      scene.add(tMesh);
+    }
+    if (palmFronds.length) {
+      const fMesh = new THREE.InstancedMesh(frondGeo, leafMat, palmFronds.length);
+      palmFronds.forEach((m, i) => fMesh.setMatrixAt(i, m));
+      fMesh.instanceMatrix.needsUpdate = true;
+      fMesh.name = 'palmeiras-folhas-inst';
+      fMesh.frustumCulled = false;
+      scene.add(fMesh);
+    }
   } else if (pistaId === 'porto-azul') {
-    // Contêineres coloridos + faróis costeiros + veleiros na baía
+    // Contêineres coloridos em InstancedMesh + faróis costeiros + veleiros na baía
     const cColors = [0xd6362c, 0x2165a8, 0xeeaa1c, 0x1d947b];
     const boxGeo = new THREE.BoxGeometry(2.6, 2.6, 6.4);
+    const contMats = [], contCols = [], tmp = new THREE.Object3D();
     for (let s = 120; s < comprimento - 120; s += 210) {
       const pos = point(s, -11.5, 1.3);
       const ahead = point(s + 1, -11.5, 1.3);
       const yaw = Math.atan2(ahead.x - pos.x, ahead.z - pos.z);
-      const c1 = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: cColors[Math.floor(rand() * 4)], roughness: 0.65, metalness: 0.25 }));
-      c1.position.copy(pos); c1.rotation.y = yaw;
-      scene.add(c1);
+      tmp.position.copy(pos); tmp.rotation.set(0, yaw, 0); tmp.scale.setScalar(1); tmp.updateMatrix();
+      contMats.push(tmp.matrix.clone()); contCols.push(cColors[Math.floor(rand() * 4)]);
       if (rand() > 0.35) {
-        const c2 = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: cColors[Math.floor(rand() * 4)], roughness: 0.65, metalness: 0.25 }));
-        c2.position.set(pos.x, pos.y + 2.62, pos.z); c2.rotation.y = yaw;
-        scene.add(c2);
+        tmp.position.set(pos.x, pos.y + 2.62, pos.z); tmp.updateMatrix();
+        contMats.push(tmp.matrix.clone()); contCols.push(cColors[Math.floor(rand() * 4)]);
       }
+    }
+    if (contMats.length) {
+      const cMesh = new THREE.InstancedMesh(boxGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, metalness: 0.25 }), contMats.length);
+      contMats.forEach((m, i) => { cMesh.setMatrixAt(i, m); cMesh.setColorAt(i, new THREE.Color(contCols[i])); });
+      cMesh.instanceMatrix.needsUpdate = true;
+      if (cMesh.instanceColor) cMesh.instanceColor.needsUpdate = true;
+      cMesh.name = 'conteineres-porto-inst';
+      cMesh.frustumCulled = false;
+      scene.add(cMesh);
     }
     // Faróis listrados branco/vermelho + veleiros na água
     const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf6f7f5, roughness: 0.5 });
@@ -152,22 +185,25 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
       lh.position.set(lPos.x, 0, lPos.z);
       scene.add(lh);
       beaconLights.push(bulb);
+      landmarks.push({ obj: lh, s });
     }
     const sailGeo = new THREE.ConeGeometry(2.4, 7.5, 3);
+    const hullGeo = new THREE.BoxGeometry(2.2, 1.0, 6.2);
     for (let s = 180; s < comprimento; s += 280) {
       const bPos = point(s, 72 + rand() * 85, 0);
       const boat = new THREE.Group();
-      const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.0, 6.2), whiteMat); hull.position.y = 0.5;
+      const hull = new THREE.Mesh(hullGeo, whiteMat); hull.position.y = 0.5;
       const sail = new THREE.Mesh(sailGeo, whiteMat); sail.position.y = 4.6;
       boat.add(hull, sail);
       boat.position.set(bPos.x, 0, bPos.z);
       boat.rotation.y = rand() * Math.PI * 2;
       scene.add(boat);
+      landmarks.push({ obj: boat, s });
     }
   } else if (pistaId === 'falésias-do-norte') {
     // Chuva 3D intensa acompanhando o carro + luzes âmbar de alerta nos penhascos
     weatherType = 'rain';
-    const count = 420, arr = new Float32Array(count * 3);
+    const count = isMobileCT ? 180 : 420, arr = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       arr[i * 3] = (rand() - 0.5) * 34;
       arr[i * 3 + 1] = rand() * 18;
@@ -179,35 +215,49 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
     weatherParticles.frustumCulled = false;
     scene.add(weatherParticles);
     const ambGeo = new THREE.SphereGeometry(0.28, 6, 6);
+    const ambMat = new THREE.MeshBasicMaterial({ color: 0xffaa1c });
     for (let s = 100; s < comprimento; s += 160) {
-      const b = new THREE.Mesh(ambGeo, new THREE.MeshBasicMaterial({ color: 0xffaa1c }));
+      const b = new THREE.Mesh(ambGeo, ambMat);
       const bp = point(s, 7.85, 1.4);
       b.position.copy(bp);
       scene.add(b);
       beaconLights.push(b);
+      landmarks.push({ obj: b, s });
     }
   } else if (pistaId === 'serra-do-mar') {
-    // Muros de pedra de serra na encosta esquerda + mirantes de madeira
+    // Muros de pedra de serra em InstancedMesh + mirantes de madeira
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x625a52, roughness: 0.94 });
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4528, roughness: 0.9 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x913b26, roughness: 0.85 });
     const wGeo = new THREE.BoxGeometry(1.1, 1.4, 24);
+    const wallMats = [], tmpW = new THREE.Object3D();
     for (let s = 80; s < comprimento - 80; s += 90) {
       const wp = point(s, -8.35, 0.7);
       const wa = point(s + 1, -8.35, 0.7);
-      const w = new THREE.Mesh(wGeo, wallMat);
-      w.position.copy(wp);
-      w.rotation.y = Math.atan2(wa.x - wp.x, wa.z - wp.z);
-      scene.add(w);
+      tmpW.position.copy(wp);
+      tmpW.rotation.set(0, Math.atan2(wa.x - wp.x, wa.z - wp.z), 0);
+      tmpW.scale.setScalar(1);
+      tmpW.updateMatrix();
+      wallMats.push(tmpW.matrix.clone());
+    }
+    if (wallMats.length) {
+      const wMesh = new THREE.InstancedMesh(wGeo, wallMat, wallMats.length);
+      wallMats.forEach((m, i) => wMesh.setMatrixAt(i, m));
+      wMesh.instanceMatrix.needsUpdate = true;
+      wMesh.name = 'muros-serra-inst';
+      wMesh.frustumCulled = false;
+      scene.add(wMesh);
     }
     for (let s = 480; s < comprimento - 200; s += 820) {
       const tp = point(s, 10.6, 0);
       const tower = new THREE.Group();
       const base = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.8, 3.2), woodMat); base.position.y = 2.4;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.0, 1.8, 4), new THREE.MeshStandardMaterial({ color: 0x913b26, roughness: 0.85 }));
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.0, 1.8, 4), roofMat);
       roof.position.y = 5.6; roof.rotation.y = Math.PI / 4;
       tower.add(base, roof);
       tower.position.set(tp.x, tp.y, tp.z);
       scene.add(tower);
+      landmarks.push({ obj: tower, s });
     }
   }
 
@@ -675,16 +725,22 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
       pos.needsUpdate = true;
     }
 
-    // Luzes piscantes dos faróis / alertas
+    // Luzes piscantes dos faróis / alertas + distance culling dos marcos e barricadas
+    const cullBack = isMobileCT ? 45 : 70;
+    const cullAhead = isMobileCT ? 260 : 480;
     const blink = Math.sin(t * 7) > 0;
-    for (const bl of beaconLights) bl.visible = blink;
-    for (const b of barricades) {
-      b.lamp.visible = trafficEnabled && !state.menu && !b.hit && blink;
+    for (const lm of landmarks) {
+      lm.obj.visible = lm.s >= state.s - cullBack && lm.s <= state.s + cullAhead;
     }
+    for (const bl of beaconLights) bl.visible = bl.visible && blink;
 
     const showHazards = trafficEnabled && !state.menu && !state.online;
     for (const tc of traffic) tc.group.visible = showHazards;
-    for (const b of barricades) b.group.visible = showHazards;
+    for (const b of barricades) {
+      const inRange = b.s >= state.s - cullBack && b.s <= state.s + cullAhead;
+      b.group.visible = showHazards && inRange;
+      b.lamp.visible = showHazards && inRange && !b.hit && blink;
+    }
     if (!showHazards || state.finished || state.waiting || state.countdown > 0) return;
 
     // Barricadas: colisão real com o jogador

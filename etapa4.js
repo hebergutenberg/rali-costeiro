@@ -35,8 +35,16 @@ function criarEtapa4(THREE,renderer,scene,camera,comCeu=false,comAO=true,volume=
   }
   const targetOptions={depthBuffer:true,stencilBuffer:false,type:comCeu?THREE.HalfFloatType:THREE.UnsignedByteType};
   const colorTarget=new THREE.WebGLRenderTarget(1,1,targetOptions);colorTarget.depthTexture=new THREE.DepthTexture(1,1,THREE.UnsignedIntType);
-  const ambientTarget=new THREE.WebGLRenderTarget(1,1,targetOptions);
-  const occTarget=new THREE.WebGLRenderTarget(1,1,{depthBuffer:false,stencilBuffer:false});
+  let ambientTarget=null, occTarget=null;
+  function ensureFullTargets(){
+    if(ambientTarget&&occTarget)return;
+    const size=new THREE.Vector2();renderer.getDrawingBufferSize(size);
+    const w=Math.max(1,size.x),h=Math.max(1,size.y);
+    ambientTarget=new THREE.WebGLRenderTarget(w,h,targetOptions);
+    occTarget=new THREE.WebGLRenderTarget(w,h,{depthBuffer:false,stencilBuffer:false});
+    composite.uniforms.tAmbient.value=ambientTarget.texture;
+    composite.uniforms.tOcclusion.value=occTarget.texture;
+  }
   const quadScene=new THREE.Scene(),quadCamera=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
   const vertex=`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
   const common=`precision highp float; varying vec2 vUv;uniform sampler2D tDepth;uniform mat4 invProjection;uniform float radius;vec3 viewPos(vec2 uv,float depth){vec4 p=invProjection*vec4(uv*2.-1.,depth*2.-1.,1.);return p.xyz/p.w;}`;
@@ -63,10 +71,10 @@ function criarEtapa4(THREE,renderer,scene,camera,comCeu=false,comAO=true,volume=
       float ao=${comAO?'sum/max(weight,0.0001)':'1.'};vec3 ambient=texture2D(tAmbient,vUv).rgb;gl_FragColor=vec4(max(vec3(0.),color-ambient*(1.-ao))+volumeE10(vUv),1.);
       ${comCeu?'#include <encodings_fragment>':''}
     }`,
-    uniforms:{tDepth:{value:colorTarget.depthTexture},invProjection:{value:camera.projectionMatrixInverse},radius:{value:config.raioMetros},tColor:{value:colorTarget.texture},tAmbient:{value:ambientTarget.texture},tOcclusion:{value:occTarget.texture},texel:{value:new THREE.Vector2(1,1)},tVolume:{value:volume?volume.alvo.texture:null},texelVolume:{value:new THREE.Vector2(1,1)}},depthTest:false,depthWrite:false});
+    uniforms:{tDepth:{value:colorTarget.depthTexture},invProjection:{value:camera.projectionMatrixInverse},radius:{value:config.raioMetros},tColor:{value:colorTarget.texture},tAmbient:{value:null},tOcclusion:{value:null},texel:{value:new THREE.Vector2(1,1)},tVolume:{value:volume?volume.alvo.texture:null},texelVolume:{value:new THREE.Vector2(1,1)}},depthTest:false,depthWrite:false});
   const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),occMaterial);quadScene.add(quad);
-  function resize(){const size=new THREE.Vector2();renderer.getDrawingBufferSize(size);for(const t of [colorTarget,ambientTarget,occTarget])t.setSize(size.x,size.y);composite.uniforms.texel.value.set(1/size.x,1/size.y);composite.uniforms.texelVolume.value.set(1/Math.max(1,Math.ceil(size.x/2)),1/Math.max(1,Math.ceil(size.y/2)));}
+  function resize(){const size=new THREE.Vector2();renderer.getDrawingBufferSize(size);colorTarget.setSize(size.x,size.y);if(ambientTarget)ambientTarget.setSize(size.x,size.y);if(occTarget)occTarget.setSize(size.x,size.y);composite.uniforms.texel.value.set(1/size.x,1/size.y);composite.uniforms.texelVolume.value.set(1/Math.max(1,Math.ceil(size.x/2)),1/Math.max(1,Math.ceil(size.y/2)));}
   function renderSimple(){ambientePass.value=0;if(grade){renderer.setRenderTarget(colorTarget);renderer.render(scene,camera);grade.render(colorTarget.depthTexture,colorTarget.texture);}else{renderer.setRenderTarget(null);renderer.render(scene,camera);}}
-  function render(carro,rivals,particles){occMaterial.uniforms.radius.value=config.raioMetros;composite.uniforms.radius.value=config.raioMetros;occMaterial.uniforms.projectionScale.value=camera.projectionMatrix.elements[5];ambientePass.value=0;renderer.setRenderTarget(colorTarget);renderer.render(scene,camera);ambientePass.value=1;renderer.setRenderTarget(ambientTarget);renderer.render(scene,camera);ambientePass.value=0;quad.material=occMaterial;renderer.setRenderTarget(occTarget);renderer.render(quadScene,quadCamera);if(volume)volume.render(colorTarget.depthTexture,carro);quad.material=composite;renderer.setRenderTarget(motion?motion.cor:grade?grade.hdr:null);renderer.render(quadScene,quadCamera);if(motion)motion.render(colorTarget.depthTexture,carro,rivals,particles);else if(grade)grade.render(colorTarget.depthTexture);}
+  function render(carro,rivals,particles){ensureFullTargets();occMaterial.uniforms.radius.value=config.raioMetros;composite.uniforms.radius.value=config.raioMetros;occMaterial.uniforms.projectionScale.value=camera.projectionMatrix.elements[5];ambientePass.value=0;renderer.setRenderTarget(colorTarget);renderer.render(scene,camera);ambientePass.value=1;renderer.setRenderTarget(ambientTarget);renderer.render(scene,camera);ambientePass.value=0;quad.material=occMaterial;renderer.setRenderTarget(occTarget);renderer.render(quadScene,quadCamera);if(volume)volume.render(colorTarget.depthTexture,carro);quad.material=composite;renderer.setRenderTarget(motion?motion.cor:grade?grade.hdr:null);renderer.render(quadScene,quadCamera);if(motion)motion.render(colorTarget.depthTexture,carro,rivals,particles);else if(grade)grade.render(colorTarget.depthTexture);}
   return {marcarArvore,finalizarArvores,atualizarCarros,aplicar,resize,render,renderSimple,config,dados};
 }

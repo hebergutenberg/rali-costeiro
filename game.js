@@ -58,6 +58,12 @@ const PISTAS_RALI = {
 };
 
 const parametros = new URLSearchParams(location.search);
+const isMobile = parametros.get('mobile') === '1' || (
+  parametros.get('mobile') !== '0' &&
+  (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (window.matchMedia && matchMedia('(pointer: coarse)').matches))
+);
+window.RALI_MOBILE = isMobile;
+if (isMobile) document.body.classList.add('mobile-perf');
 const pistaId = PISTAS_RALI[parametros.get('track')] ? parametros.get('track') : 'costa-pos-chuva';
 const pista = PISTAS_RALI[pistaId];
 const etapas = {
@@ -92,12 +98,12 @@ function formatTime(ms) {
 
 (() => {
   const canvas = document.querySelector('#game');
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+  const gl = canvas.getContext('webgl2', { antialias: !isMobile, alpha: false, powerPreference: 'high-performance' });
   if (!gl) { document.querySelector('#error').hidden = false; return; }
-  const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: !isMobile, powerPreference: 'high-performance' });
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc3e1ea);
-  const camera = new THREE.PerspectiveCamera(57, 1, .1, 1200);
-  const ceu = etapas.etapa05 ? criarEtapa5(THREE, renderer, scene, etapas.etapa06, camera, etapas.etapa13, pista.clima) : null;
+  const camera = new THREE.PerspectiveCamera(57, 1, .1, isMobile ? 720 : 1200);
+  const ceu = etapas.etapa05 ? criarEtapa5(THREE, renderer, scene, etapas.etapa06 && !isMobile, camera, etapas.etapa13, pista.clima) : null;
   if (ceu || etapas.etapa12) renderer.outputEncoding = THREE.sRGBEncoding;
   const materiaisRali = (etapas.realismo || etapas.etapa13) ? criarMateriaisRali(THREE) : null;
   if (etapas.etapa13 && materiaisRali?.costeira) {
@@ -353,31 +359,68 @@ function formatTime(ms) {
   let tempoParticulas = 0;
   const vento = paisagemCosteira && etapas.etapa14 ? criarVentoCosteiro(THREE, scene) : null;
 
-  // Qualidade gráfica configurável
-  const QUALITY_PRESETS = ['alto', 'medio', 'baixo'];
-  const QUALITY_LABELS = { alto: 'ALTO', medio: 'MÉDIO', baixo: 'BAIXO' };
-  let quality = localStorage.getItem('rali-quality') || 'alto';
-  if (!QUALITY_PRESETS.includes(quality)) quality = 'alto';
+  // Qualidade gráfica configurável + Resolução Dinâmica (DRS) + FPS no mobile
+  const QUALITY_PRESETS = ['alto', 'medio', 'mobile', 'baixo'];
+  const QUALITY_LABELS = { alto: 'ALTO', medio: 'MÉDIO', mobile: 'MOBILE (AUTO)', baixo: 'ULTRA-LEVE' };
+  const savedQuality = localStorage.getItem('rali-quality');
+  let quality = QUALITY_PRESETS.includes(savedQuality) && parametros.get('mobile') === null ? savedQuality : (isMobile ? 'mobile' : 'alto');
+  let baseDpr = 1;
+  let drsScale = 1.0;
+  let fpsAccum = 0, fpsFrames = 0, fpsCurrent = 0, fpsLowStreak = 0, fpsHighStreak = 0;
+  let showFps = parametros.get('fps') === '1' || (parametros.get('fps') !== '0' && (isMobile || localStorage.getItem('rali-fps') === '1'));
+  const fpsBadgeEl = document.querySelector('#fps-badge');
+  function updateFpsLabel() {
+    if (fpsBadgeEl) fpsBadgeEl.hidden = !showFps;
+    const btn = document.querySelector('#fps-btn');
+    if (btn) btn.textContent = `FPS: ${showFps ? 'LIGADO' : 'DESLIGADO'}`;
+  }
 
-  function applyQuality(q) {
-    quality = QUALITY_PRESETS.includes(q) ? q : 'alto';
-    try { localStorage.setItem('rali-quality', quality); } catch {}
+  function resizeTargets() {
+    renderer.setPixelRatio(baseDpr * drsScale);
+    renderer.setSize(innerWidth, innerHeight);
+    if (oclusao) oclusao.resize();
+    if (volume) volume.resize();
+    if (motion) motion.resize();
+    if (grade) grade.resize();
+    if (reflexoPlanar) reflexoPlanar.resize();
+    if (espelhoRua) espelhoRua.resize();
+  }
+
+  function applyQuality(q, triggerResize = false) {
+    quality = QUALITY_PRESETS.includes(q) ? q : (isMobile ? 'mobile' : 'alto');
+    if (parametros.get('mobile') === null) {
+      try { localStorage.setItem('rali-quality', quality); } catch {}
+    }
     if (quality === 'alto') {
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+      baseDpr = Math.min(devicePixelRatio, 1.5);
+      drsScale = 1.0;
       if (espelhoRua) espelhoRua.setQuality({ scale: 0.6, skipFrames: 1, enabled: true });
       if (reflexoPlanar) reflexoPlanar.setQuality({ scale: 0.6, skipFrames: 2, enabled: true });
+      if (grade && grade.setLightMode) grade.setLightMode(false);
     } else if (quality === 'medio') {
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.0));
+      baseDpr = Math.min(devicePixelRatio, 1.0);
+      drsScale = 1.0;
       if (espelhoRua) espelhoRua.setQuality({ scale: 0.42, skipFrames: 2, enabled: true });
       if (reflexoPlanar) reflexoPlanar.setQuality({ scale: 0.4, skipFrames: 3, enabled: true });
+      if (grade && grade.setLightMode) grade.setLightMode(false);
+    } else if (quality === 'mobile') {
+      baseDpr = Math.min(devicePixelRatio, 0.92);
+      if (espelhoRua) espelhoRua.setQuality({ scale: 0.32, skipFrames: 3, enabled: true });
+      if (reflexoPlanar) reflexoPlanar.setQuality({ scale: 0.25, skipFrames: 4, enabled: false });
+      if (grade && grade.setLightMode) grade.setLightMode(true);
     } else {
-      renderer.setPixelRatio(0.85);
-      if (espelhoRua) espelhoRua.setQuality({ scale: 0.3, skipFrames: 2, enabled: false });
-      if (reflexoPlanar) reflexoPlanar.setQuality({ scale: 0.3, skipFrames: 2, enabled: false });
+      baseDpr = 0.72;
+      drsScale = 1.0;
+      if (espelhoRua) espelhoRua.setQuality({ scale: 0.25, skipFrames: 3, enabled: false });
+      if (reflexoPlanar) reflexoPlanar.setQuality({ scale: 0.25, skipFrames: 4, enabled: false });
+      if (grade && grade.setLightMode) grade.setLightMode(true);
     }
+    renderer.setPixelRatio(baseDpr * drsScale);
+    if (triggerResize) resizeTargets();
     const qBtn = document.querySelector('#quality-btn');
     if (qBtn) qBtn.textContent = `QUALIDADE: ${QUALITY_LABELS[quality]}`;
   }
+  updateFpsLabel();
 
   // Estado da corrida
   const state = {
@@ -511,7 +554,12 @@ function formatTime(ms) {
   document.querySelector('#pause-restart')?.addEventListener('click', () => { setPaused(false); reset(); });
   document.querySelector('#quality-btn')?.addEventListener('click', () => {
     const next = QUALITY_PRESETS[(QUALITY_PRESETS.indexOf(quality) + 1) % QUALITY_PRESETS.length];
-    applyQuality(next);
+    applyQuality(next, true);
+  });
+  document.querySelector('#fps-btn')?.addEventListener('click', () => {
+    showFps = !showFps;
+    try { localStorage.setItem('rali-fps', showFps ? '1' : '0'); } catch {}
+    updateFpsLabel();
   });
   document.querySelector('#auto-throttle-btn')?.addEventListener('click', () => {
     if (controls) { controls.setAutoThrottle(!controls.getAutoThrottle()); updateAutoLabel(); }
@@ -636,6 +684,17 @@ function formatTime(ms) {
   window.raliGame = {
     track: { id: pistaId, name: pista.nome, length: L },
     state, rivals, player,
+    isMobile,
+    getQuality: () => quality,
+    getRenderInfo: () => ({
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      pixelRatio: Number(renderer.getPixelRatio().toFixed(2)),
+      drsScale: Number(drsScale.toFixed(2)),
+      fps: fpsCurrent
+    }),
     pintar(hex) { tinta.value.set(hex); personalizar.value = hex === '#e53531' ? 0 : 1;  },
     correr() {
       if (audio) audio.unlock();
@@ -705,17 +764,11 @@ function formatTime(ms) {
   document.querySelector('#restart').addEventListener('click', reset);
 
   function resize() {
-    applyQuality(quality);
-    renderer.setSize(innerWidth, innerHeight);
+    applyQuality(quality, false);
     camera.aspect = innerWidth / innerHeight;
     camera.fov = innerWidth < innerHeight ? 68 : etapas.etapa13 ? 56 : 57;
     camera.updateProjectionMatrix();
-    if (oclusao) oclusao.resize();
-    if (volume) volume.resize();
-    if (motion) motion.resize();
-    if (grade) grade.resize();
-    if (reflexoPlanar) reflexoPlanar.resize();
-    if (espelhoRua) espelhoRua.resize();
+    resizeTargets();
   }
   addEventListener('resize', resize);
   resize();
@@ -1057,8 +1110,44 @@ function formatTime(ms) {
       hud.update(state, rivals, { center, curvatureAt, length: L, pista }, dt);
     }
 
+    // Monitoramento de FPS + Resolução Dinâmica (DRS) no preset Mobile
+    if (dt > 0) {
+      fpsAccum += dt;
+      fpsFrames++;
+      if (fpsAccum >= 0.5) {
+        fpsCurrent = Math.round(fpsFrames / fpsAccum);
+        if (showFps && fpsBadgeEl) {
+          fpsBadgeEl.textContent = `${fpsCurrent} FPS${quality === 'mobile' && drsScale < 0.99 ? ` · ${Math.round(drsScale * 100)}%` : ''}`;
+          fpsBadgeEl.classList.toggle('fps-warn', fpsCurrent < 42 && fpsCurrent >= 28);
+          fpsBadgeEl.classList.toggle('fps-low', fpsCurrent < 28);
+        }
+        if (quality === 'mobile' && !state.menu && !state.paused && !state.finished) {
+          if (fpsCurrent < 36) {
+            fpsLowStreak++; fpsHighStreak = 0;
+            if (fpsLowStreak >= 3 && drsScale > 0.72) {
+              drsScale = Math.max(0.72, drsScale - 0.12);
+              fpsLowStreak = 0;
+              resizeTargets();
+            }
+          } else if (fpsCurrent > 54) {
+            fpsHighStreak++; fpsLowStreak = 0;
+            if (fpsHighStreak >= 6 && drsScale < 1.0) {
+              drsScale = Math.min(1.0, drsScale + 0.08);
+              fpsHighStreak = 0;
+              resizeTargets();
+            }
+          } else {
+            fpsLowStreak = 0; fpsHighStreak = 0;
+          }
+        }
+        fpsAccum = 0;
+        fpsFrames = 0;
+      }
+    }
+
     if (ceu) {
-      const trecho = Math.floor((state.s + 17) / 3), lateral = Math.floor(state.side / 1.5), refazer = ceu.precisaAtualizarSombra && ceu.precisaAtualizarSombra();
+      const shadowStep = (isMobile || quality === 'mobile' || quality === 'baixo') ? 12 : 3;
+      const trecho = Math.floor((state.s + 17) / shadowStep), lateral = Math.floor(state.side / 1.5), refazer = ceu.precisaAtualizarSombra && ceu.precisaAtualizarSombra();
       if (!etapas.etapa13 || trecho !== sombraTrecho || lateral !== sombraLateral || refazer) {
         ceu.atualizarSombra(point(state.s + 17, 0));
         sombraTrecho = trecho; sombraLateral = lateral;

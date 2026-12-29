@@ -24,7 +24,8 @@ function chuvaCosteiraGLSL(){
 }
 
 function criarEtapa7(THREE, renderer, scene, camera, nivel, costeiro=false, pistaMolhada=false) {
-  const target = new THREE.WebGLRenderTarget(1, 1, {type: THREE.HalfFloatType, depthBuffer: true});
+  const isMobileE7 = Boolean(window.RALI_MOBILE);
+  const target = new THREE.WebGLRenderTarget(1, 1, {type: isMobileE7 ? THREE.UnsignedByteType : THREE.HalfFloatType, depthBuffer: true});
   const espelho = new THREE.PerspectiveCamera();
   let alturaReflexo=nivel;
   const plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), -alturaReflexo - 0.02);
@@ -147,7 +148,7 @@ function criarEtapa7(THREE, renderer, scene, camera, nivel, costeiro=false, pist
         if(!o.isMesh)return;
         const materials=Array.isArray(o.material)?o.material:[o.material];
         if(materials.some(material=>surfaceMaterials.has(material)) ||
-           (pistaMolhada && (o.name.startsWith('linha-amarela-') || o.name.startsWith('faixa-lateral-') || o.name==='sombra-de-contato-do-carro' || o.name==='mar-costeiro-azul'))){
+           (pistaMolhada && (o.name.startsWith('linha-amarela-') || o.name.startsWith('faixa-lateral-') || o.name==='sombra-de-contato-do-carro' || o.name==='mar-costeiro-azul' || (isMobileE7 && (o.name.startsWith('capim-em-bloco-') || o.name.startsWith('flores-')))))){
           cachedHidden.push(o);
         }
       });

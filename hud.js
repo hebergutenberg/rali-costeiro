@@ -46,6 +46,8 @@ function criarHudAAA() {
     timerStr: '',
     hintHidden: false,
     minimapTimer: 0,
+    rpmOffset: -1,
+    nitroOffset: -1,
     deltaTimer: 0,
     sectorTimer: 0,
     gearPopTimeout: 0
@@ -63,7 +65,10 @@ function criarHudAAA() {
     if (!el.rpmArc) return;
     const clamped = Math.max(0, Math.min(1, rpm || 0));
     const offset = RPM_LEN * (1 - clamped);
-    el.rpmArc.style.strokeDashoffset = offset.toFixed(1);
+    if (Math.abs(offset - last.rpmOffset) > 0.4) {
+      last.rpmOffset = offset;
+      el.rpmArc.style.strokeDashoffset = offset.toFixed(1);
+    }
     const redline = clamped > 0.82;
     const color = nitroActive ? '#32e6ff' : (redline ? '#ff3c2e' : (clamped > 0.62 ? '#ffbe20' : '#f4fbff'));
     el.rpmArc.style.stroke = color;
@@ -84,7 +89,11 @@ function criarHudAAA() {
   function setNitro(nitro, active) {
     if (el.nitroArc) {
       const norm = Math.max(0, Math.min(1, (nitro || 0) / 100));
-      el.nitroArc.style.strokeDashoffset = (NITRO_LEN * (1 - norm)).toFixed(1);
+      const offset = NITRO_LEN * (1 - norm);
+      if (Math.abs(offset - last.nitroOffset) > 0.4) {
+        last.nitroOffset = offset;
+        el.nitroArc.style.strokeDashoffset = offset.toFixed(1);
+      }
       el.nitroArc.classList.toggle('active', !!active);
     }
     if (last.nitroActive !== !!active) {
@@ -308,10 +317,10 @@ function criarHudAAA() {
     // Pace note WRC
     updatePacenote(state.s, info.curvatureAt, state.finished || state.waiting);
 
-    // Minimapa (~20 Hz para economia de CPU/DOM)
+    // Minimapa (~10 Hz no mobile, ~20 Hz no PC para economia de CPU/DOM)
     last.minimapTimer -= dt;
     if (last.minimapTimer <= 0) {
-      last.minimapTimer = 0.05;
+      last.minimapTimer = window.RALI_MOBILE ? 0.10 : 0.05;
       updateMinimap(state, rivals, info.center);
     }
 

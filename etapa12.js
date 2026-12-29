@@ -3,6 +3,7 @@ function criarEtapa12(THREE, renderer, costeiro=false, clima=null) {
   const tintVec = new THREE.Color(clima?.tint ?? 0xffffff);
   const exposure = clima?.exposure ?? (costeiro ? 0.94 : 0.85);
   const sat = clima?.saturation ?? (costeiro ? 1.06 : 0.96);
+  let lightMode = Boolean(window.RALI_MOBILE);
 
   const hdr=new THREE.WebGLRenderTarget(1,1,{depthBuffer:false,type:THREE.HalfFloatType});
   const brilho=new THREE.WebGLRenderTarget(1,1,{depthBuffer:false,type:THREE.HalfFloatType});
@@ -26,10 +27,11 @@ function criarEtapa12(THREE, renderer, costeiro=false, clima=null) {
       uExposure:{value:exposure},
       uSat:{value:sat},
       uSpeedNorm:{value:0},
-      uNitro:{value:0}
+      uNitro:{value:0},
+      uLightMode:{value:lightMode?1:0}
     },fragmentShader:`
       varying vec2 uvC;uniform sampler2D imagem,brilho,depth;uniform vec2 texel;
-      uniform vec3 uTint;uniform float uExposure,uSat,uSpeedNorm,uNitro;
+      uniform vec3 uTint;uniform float uExposure,uSat,uSpeedNorm,uNitro,uLightMode;
       float ruido(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
       vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
       void main(){
@@ -39,16 +41,20 @@ function criarEtapa12(THREE, renderer, costeiro=false, clima=null) {
         float blurAmt=(uSpeedNorm*uSpeedNorm*.018+uNitro*.014)*radial;
         float caAmt=(uSpeedNorm*.0022+uNitro*.0038)*radial;
 
-        // Motion blur radial direcional (mantém o carro no centro 100% nítido)
+        // Motion blur radial direcional (3 amostras no mobile, 5 no PC)
         vec3 c=texture2D(imagem,uvC).rgb;
         if(blurAmt>.0004){
           vec2 dir=toEdge*blurAmt;
-          vec3 acc=c*2.;
-          acc+=texture2D(imagem,clamp(uvC-dir*.25,.001,.999)).rgb;
-          acc+=texture2D(imagem,clamp(uvC-dir*.55,.001,.999)).rgb;
-          acc+=texture2D(imagem,clamp(uvC-dir*.85,.001,.999)).rgb;
-          acc+=texture2D(imagem,clamp(uvC-dir*1.15,.001,.999)).rgb;
-          c=acc/6.;
+          if(uLightMode>.5){
+            c=(c*2.+texture2D(imagem,clamp(uvC-dir*.42,.001,.999)).rgb+texture2D(imagem,clamp(uvC-dir*.95,.001,.999)).rgb)*.25;
+          }else{
+            vec3 acc=c*2.;
+            acc+=texture2D(imagem,clamp(uvC-dir*.25,.001,.999)).rgb;
+            acc+=texture2D(imagem,clamp(uvC-dir*.55,.001,.999)).rgb;
+            acc+=texture2D(imagem,clamp(uvC-dir*.85,.001,.999)).rgb;
+            acc+=texture2D(imagem,clamp(uvC-dir*1.15,.001,.999)).rgb;
+            c=acc/6.;
+          }
         }
         // Aberração cromática sutil nas bordas em alta velocidade / Nitro
         if(caAmt>.0004){
@@ -57,10 +63,15 @@ function criarEtapa12(THREE, renderer, costeiro=false, clima=null) {
           c.b=mix(c.b,texture2D(imagem,clamp(uvC-caOff,.001,.999)).b,.72);
         }
 
-        // Bloom HDR cinematográfico
-        vec3 b=texture2D(brilho,uvC).rgb*4.;
-        b+=texture2D(brilho,uvC+vec2(texel.x,0.)).rgb+texture2D(brilho,uvC-vec2(texel.x,0.)).rgb;
-        b+=texture2D(brilho,uvC+vec2(0.,texel.y)).rgb+texture2D(brilho,uvC-vec2(0.,texel.y)).rgb;
+        // Bloom HDR cinematográfico (1 amostra bilinear no mobile, 5 no PC)
+        vec3 b=texture2D(brilho,uvC).rgb;
+        if(uLightMode>.5){
+          b*=8.;
+        }else{
+          b*=4.;
+          b+=texture2D(brilho,uvC+vec2(texel.x,0.)).rgb+texture2D(brilho,uvC-vec2(texel.x,0.)).rgb;
+          b+=texture2D(brilho,uvC+vec2(0.,texel.y)).rgb+texture2D(brilho,uvC-vec2(0.,texel.y)).rgb;
+        }
         c+=b*${costeiro?'.042':'.030'};
 
         float lum=dot(c,vec3(.2126,.7152,.0722));
@@ -83,12 +94,18 @@ function criarEtapa12(THREE, renderer, costeiro=false, clima=null) {
     grade.uniforms.uSpeedNorm.value=Math.max(0,Math.min(1,speedNorm||0));
     grade.uniforms.uNitro.value=Math.max(0,Math.min(1,nitro||0));
   }
+  function setLightMode(val){
+    lightMode=Boolean(val);
+    grade.uniforms.uLightMode.value=lightMode?1:0;
+    resize();
+  }
   function resize(){
     const size=renderer.getDrawingBufferSize(new THREE.Vector2());hdr.setSize(size.x,size.y);
-    brilho.setSize(Math.max(1,Math.ceil(size.x/2)),Math.max(1,Math.ceil(size.y/2)));
+    const div=lightMode?4:2;
+    brilho.setSize(Math.max(1,Math.ceil(size.x/div)),Math.max(1,Math.ceil(size.y/div)));
     bright.uniforms.texel.value.set(1/size.x,1/size.y);
     grade.uniforms.texel.value.set(1/brilho.width,1/brilho.height);
   }
   function render(depth,image=hdr.texture){grade.uniforms.depth.value=depth;bright.uniforms.imagem.value=image;grade.uniforms.imagem.value=image;quad.material=bright;renderer.setRenderTarget(brilho);renderer.render(scene,camera);quad.material=grade;renderer.setRenderTarget(null);renderer.render(scene,camera);grade.uniforms.imagem.value=hdr.texture;bright.uniforms.imagem.value=hdr.texture;}
-  return {hdr,resize,render,setMotion};
+  return {hdr,resize,render,setMotion,setLightMode};
 }

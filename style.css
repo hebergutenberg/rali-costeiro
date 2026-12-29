@@ -249,3 +249,11 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffce22;outline-offse
 .ws-wiper{display:none;position:absolute;bottom:-10px;left:22%;width:4px;height:46vh;background:linear-gradient(180deg,#0f1318,#262d36);transform-origin:bottom center;opacity:.7;animation:wiperSweep 1.35s ease-in-out infinite}
 .storm-track .ws-wiper{display:block}
 @keyframes wiperSweep{0%,100%{transform:rotate(-56deg)}50%{transform:rotate(38deg)}}
+
+/* Mobile performance overrides (zero backdrop-filter stalls on Chrome Android / Mali GPUs) */
+.fps-badge{padding:3px 9px;background:rgba(8,20,34,.78);border-right:2px solid #28d17c;color:#c9f7dc;font-size:10px;font-weight:900;letter-spacing:.1em;font-variant-numeric:tabular-nums;transform:skewX(-8deg)}
+.fps-badge[hidden]{display:none}
+.fps-badge.fps-warn{border-right-color:#ffce22;color:#ffe680}
+.fps-badge.fps-low{border-right-color:#ff342e;color:#ff9490}
+.mobile-perf .minimap-box,.mobile-perf .overlay,.mobile-perf .tc-group button,.touch-device .minimap-box,.touch-device .tc-group button,.mobile-perf .tracks-dialog::backdrop,.mobile-perf .friends-dialog::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+.touch-device .bottom,.mobile-perf .bottom{display:none!important}

@@ -1,5 +1,6 @@
 /* Costa original em metros: estrada molhada, encosta com folhagem e mar aberto. */
 function criarPaisagemCosteiraEtapa13(THREE,scene,point,comprimento,seed,marcarArvore,recursos,clima=null){
+  const isMobilePC=Boolean(window.RALI_MOBILE);
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
   const hash=(a,b=0,c=0)=>{let n=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263)+seed+Math.imul(c|0,1442695041))|0;n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967295;};
@@ -98,9 +99,9 @@ function criarPaisagemCosteiraEtapa13(THREE,scene,point,comprimento,seed,marcarA
   // Camadas de capim individuais para quebrar o contorno liso das encostas.
 
   function grassGeometry(){
-    const p=[],uv=[],ix=[],col=[];
-    for(let b=0;b<24;b++){
-      const a=b*2.39996, radius=.77*Math.sqrt((b+.5)/24);
+    const p=[],uv=[],ix=[],col=[],bladeCount=isMobilePC?10:24;
+    for(let b=0;b<bladeCount;b++){
+      const a=b*2.39996, radius=.77*Math.sqrt((b+.5)/bladeCount);
       const x=Math.cos(a)*radius,z=Math.sin(a)*radius;
       const dir=a+hash(b,2,96)*3.8, dx=Math.cos(dir), dz=Math.sin(dir);
       const width=.035+hash(b,3,96)*.043, h=.42+hash(b,4,96)*.65;
@@ -123,10 +124,11 @@ function criarPaisagemCosteiraEtapa13(THREE,scene,point,comprimento,seed,marcarA
     geo.computeBoundingSphere();
     return geo;
   }
-  const grassGeo=grassGeometry(),grassChunks=new Map(),grassMaterial=recursos.costeira.folha,grassChunkSize=140,grassCapacity=4800,grassQ=new THREE.Quaternion(),grassScale=new THREE.Vector3(),grassPos=new THREE.Vector3(),grassMatrix=new THREE.Matrix4(),grassAxis=new THREE.Vector3(0,1,0);
+  const grassGeo=grassGeometry(),grassChunks=new Map(),grassMaterial=recursos.costeira.folha,grassChunkSize=140,grassCapacity=isMobilePC?2000:4800,grassQ=new THREE.Quaternion(),grassScale=new THREE.Vector3(),grassPos=new THREE.Vector3(),grassMatrix=new THREE.Matrix4(),grassAxis=new THREE.Vector3(0,1,0);
   function grassChunk(index){let c=grassChunks.get(index);if(c)return c;const mesh=new THREE.InstancedMesh(grassGeo,grassMaterial,grassCapacity);mesh.name=`capim-em-bloco-${index}`;mesh.count=0;mesh.frustumCulled=false;mesh.userData.surfaceType=7;scene.add(mesh);c={index,mesh,count:0};grassChunks.set(index,c);return c;}
   function addGrass(s,l,id){const c=grassChunk(Math.floor(s/grassChunkSize)),slot=c.count++;if(slot>=grassCapacity)throw new Error(`Limite de capim excedido no bloco ${c.index}.`);const h=.45+hash(id,7,92)*.53,base=point(s,l,altura(s,l)+.03);grassPos.copy(base);grassQ.setFromAxisAngle(grassAxis,hash(id,8,92)*Math.PI*2);grassScale.set(.70+hash(id,9,92)*.36,h,.70+hash(id,10,92)*.36);grassMatrix.compose(grassPos,grassQ,grassScale);c.mesh.setMatrixAt(slot,grassMatrix);c.mesh.setColorAt(slot,new THREE.Color([0x668b3c,0x86a343,0xb1a647,0x537a3b][Math.floor(hash(id,11,92)*4)]));c.mesh.count=c.count;}
-  let grassId=0;for(let s=-150;s<comprimento+160;s+=.75){for(let row=0;row<25;row++){const id=grassId++;if(hash(Math.floor(s*3),row,91)<(row<8?.035:.19))continue;addGrass(s+hash(Math.floor(s*3),row,93)*.65,-(7.94+row*.75+Math.max(0,row-8)*.72+hash(Math.floor(s*3),row,94)*.74),id);}if(hash(Math.floor(s*2),4,95)>.34){const id=grassId++;addGrass(s+hash(Math.floor(s),4,96)*3,8.9+hash(Math.floor(s),4,97)*3,id);}if(hash(Math.floor(s*2),12,98)>.48){const id=grassId++;addGrass(s+hash(Math.floor(s),12,99)*3,16+hash(Math.floor(s),12,100)*19,id);}}
+  const grassStep=isMobilePC?1.35:.75,grassRowMax=isMobilePC?14:25;
+  let grassId=0;for(let s=-150;s<comprimento+160;s+=grassStep){for(let row=0;row<grassRowMax;row++){const id=grassId++;if(hash(Math.floor(s*3),row,91)<(row<8?.035:.19))continue;addGrass(s+hash(Math.floor(s*3),row,93)*.65,-(7.94+row*.75+Math.max(0,row-8)*.72+hash(Math.floor(s*3),row,94)*.74),id);}if(hash(Math.floor(s*2),4,95)>.34){const id=grassId++;addGrass(s+hash(Math.floor(s),4,96)*3,8.9+hash(Math.floor(s),4,97)*3,id);}if(!isMobilePC&&hash(Math.floor(s*2),12,98)>.48){const id=grassId++;addGrass(s+hash(Math.floor(s),12,99)*3,16+hash(Math.floor(s),12,100)*19,id);}}
   for(const c of grassChunks.values()){c.mesh.instanceMatrix.needsUpdate=true;if(c.mesh.instanceColor)c.mesh.instanceColor.needsUpdate=true;}
 
   const rocks=new Map(),rockSize=140;
@@ -171,12 +173,12 @@ function criarPaisagemCosteiraEtapa13(THREE,scene,point,comprimento,seed,marcarA
 
   // A seção transversal fecha abaixo da água em ambos os lados da crista.
   function mountain(side,scale,salt,shade,sunlit){
-    const rows=Math.ceil((comprimento+2500)/9),cols=38;
+    const mStep=isMobilePC?16:9,rows=Math.ceil((comprimento+2500)/mStep),cols=isMobilePC?22:38;
     const p=[],colors=[],idx=[],sign=Math.sign(side);
     const low=new THREE.Color(shade),high=new THREE.Color(sunlit);
     const haze=new THREE.Color(clima?.fogTint??0x437796),color=new THREE.Color();
     for(let r=0;r<=rows;r++){
-      const s=r*9-1250;
+      const s=r*mStep-1250;
       for(let j=0;j<=cols;j++){
         const t=j/cols, u=s+86*t+salt*71;
         const ridge=.58+.23*Math.sin(u*.013)+.105*Math.sin(u*.036)+.046*Math.sin(u*.079)+.055*noise(u,8*j,salt);
@@ -225,7 +227,8 @@ function criarPaisagemCosteiraEtapa13(THREE,scene,point,comprimento,seed,marcarA
   mountain(-540,174,47,0x214a69,0x538874);
 
   const florir=etapas.etapa16?floresCosteiras(THREE,scene,comprimento,point,altura,hash):null;
-  return {terrain,road,sea,update(time,s=0){if(florir)florir(s);waterTime.value=time;trees.update(s);for(const c of grassChunks.values()){const start=c.index*grassChunkSize;c.mesh.visible=start+grassChunkSize>=s-90&&start<=s+220;}for(const c of rocks.values()){const start=c.index*rockSize;c.mesh.visible=start+rockSize>=s-90&&start<=s+220;}}};
+  const grassBack=isMobilePC?45:90,grassAhead=isMobilePC?135:220;
+  return {terrain,road,sea,update(time,s=0){if(florir)florir(s);waterTime.value=time;trees.update(s);for(const c of grassChunks.values()){const start=c.index*grassChunkSize;c.mesh.visible=start+grassChunkSize>=s-grassBack&&start<=s+grassAhead;}for(const c of rocks.values()){const start=c.index*rockSize;c.mesh.visible=start+rockSize>=s-grassBack&&start<=s+grassAhead;}}};
 }
 
 function instalarSinalizacao(T,scene,L,point,altura){
