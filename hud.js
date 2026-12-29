@@ -7,6 +7,8 @@ function criarHudAAA() {
     nitroArc: document.getElementById('hud-nitro-arc'),
     shiftBar: document.getElementById('hud-shift-bar'),
     drift: document.getElementById('drift-badge'),
+    draft: document.getElementById('draft-badge'),
+    lensSpray: document.getElementById('lens-spray-fx'),
     posNum: document.getElementById('hud-pos-num'),
     posTotal: document.getElementById('hud-pos-total'),
     timer: document.getElementById('timer'),
@@ -35,6 +37,8 @@ function criarHudAAA() {
     pos: -1,
     total: -1,
     drifting: null,
+    drafting: null,
+    lensSpray: null,
     nitroActive: null,
     redline: null,
     noteKey: '',
@@ -205,9 +209,17 @@ function criarHudAAA() {
     }
   }
 
+  function showToast(msg, duration = 2.0) {
+    if (el.sectorToast) {
+      el.sectorToast.textContent = msg;
+      el.sectorToast.hidden = false;
+      last.sectorTimer = duration;
+    }
+  }
+
   function reset() {
     last.speed = -1; last.gear = -1; last.pos = -1; last.total = -1;
-    last.drifting = null; last.nitroActive = null; last.redline = null;
+    last.drifting = null; last.drafting = null; last.lensSpray = null; last.nitroActive = null; last.redline = null;
     last.noteKey = ''; last.distanceBucket = -1; last.timerStr = '';
     last.hintHidden = false; last.minimapTimer = 0;
     last.deltaTimer = 0; last.sectorTimer = 0;
@@ -215,6 +227,8 @@ function criarHudAAA() {
     if (el.delta) el.delta.hidden = true;
     if (el.sectorToast) el.sectorToast.hidden = true;
     if (el.pacenote) el.pacenote.hidden = true;
+    if (el.draft) el.draft.hidden = true;
+    if (el.lensSpray) el.lensSpray.classList.remove('active');
     if (el.nitroFx) el.nitroFx.classList.remove('active');
     setRpm(0, false);
     setNitro(40, false);
@@ -248,10 +262,19 @@ function criarHudAAA() {
     setRpm(state.rpm || 0, state.nitroActive);
     setNitro(state.nitro ?? 40, state.nitroActive);
 
-    // Badge de Drift
+    // Badge de Drift, Vácuo e gotículas na lente
     if (last.drifting !== !!state.drifting) {
       last.drifting = !!state.drifting;
       if (el.drift) el.drift.hidden = !state.drifting;
+    }
+    if (last.drafting !== !!state.drafting) {
+      last.drafting = !!state.drafting;
+      if (el.draft) el.draft.hidden = !state.drafting;
+    }
+    const showLens = !!(state.drafting || (state.inPuddle && (state.speed || 0) > 20));
+    if (last.lensSpray !== showLens) {
+      last.lensSpray = showLens;
+      if (el.lensSpray) el.lensSpray.classList.toggle('active', showLens);
     }
 
     // Posição
@@ -309,5 +332,5 @@ function criarHudAAA() {
     }
   }
 
-  return { update, showSector, reset, fmtTime };
+  return { update, showSector, showToast, reset, fmtTime };
 }

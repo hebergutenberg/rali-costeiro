@@ -254,10 +254,20 @@ function formatTime(ms) {
   }
 
   const player = car(0xea6349, true, 1);
+  const DIFF_ORDER = ['normal', 'dificil', 'pro'];
+  const DIFF_LABELS = { normal: 'NORMAL', dificil: 'DIFÍCIL', pro: 'PRO' };
+  const DIFF_SPEEDS = {
+    normal: [27.5, 28.8, 30.0],
+    dificil: [30.2, 31.6, 33.0],
+    pro: [32.0, 33.4, 34.8]
+  };
+  let difficulty = localStorage.getItem('rali-difficulty') || 'dificil';
+  if (!DIFF_SPEEDS[difficulty]) difficulty = 'dificil';
+
   const rivals = [
-    { s: 28, side: -3, baseSide: -3, currentSide: -3, speed: 24.0, baseSpeed: 24.0, steer: 0, drift: 0, car: car(0xe3b74b, false, 2), active: true, net: null },
-    { s: 55, side: 2.7, baseSide: 2.7, currentSide: 2.7, speed: 25.0, baseSpeed: 25.0, steer: 0, drift: 0, car: car(0x5e9fa5, false, 3), active: true, net: null },
-    { s: 84, side: 0, baseSide: 0, currentSide: 0, speed: 26.0, baseSpeed: 26.0, steer: 0, drift: 0, car: car(0xd68675, false, 4), active: true, net: null }
+    { s: 28, side: -3, baseSide: -3, currentSide: -3, speed: DIFF_SPEEDS[difficulty][0], baseSpeed: DIFF_SPEEDS[difficulty][0], steer: 0, drift: 0, nitroActive: false, car: car(0xe3b74b, false, 2), active: true, net: null },
+    { s: 55, side: 2.7, baseSide: 2.7, currentSide: 2.7, speed: DIFF_SPEEDS[difficulty][1], baseSpeed: DIFF_SPEEDS[difficulty][1], steer: 0, drift: 0, nitroActive: false, car: car(0x5e9fa5, false, 3), active: true, net: null },
+    { s: 84, side: 0, baseSide: 0, currentSide: 0, speed: DIFF_SPEEDS[difficulty][2], baseSpeed: DIFF_SPEEDS[difficulty][2], steer: 0, drift: 0, nitroActive: false, car: car(0xd68675, false, 4), active: true, net: null }
   ];
   if (oclusao) oclusao.finalizarArvores();
   if (ceu || oclusao) {
@@ -361,6 +371,39 @@ function formatTime(ms) {
   const CAM_SHORT = ['PERSEG.', 'CAPÔ', 'P-CHOQUE'];
   const audio = typeof criarAudioRali === 'function' ? criarAudioRali() : null;
   const hud = typeof criarHudAAA === 'function' ? criarHudAAA() : null;
+  const mundoVivo = etapas.etapa13 && typeof criarMundoVivo === 'function' ? criarMundoVivo(THREE, scene, point, audio) : null;
+  if (mundoVivo) {
+    mundoVivo.anexarEfeitosCarro(player);
+    for (const r of rivals) mundoVivo.anexarEfeitosCarro(r.car);
+  }
+
+  // Capô esportivo contornado com entrada de ar em carbono e pinos de rali (somente câmera do capô)
+  const hoodRig = new THREE.Group();
+  hoodRig.name = 'capo-esportivo-camera';
+  const hoodPaintMat = new THREE.MeshPhysicalMaterial({ color: 0xc9201b, roughness: 0.24, metalness: 0.18, clearcoat: 0.85, clearcoatRoughness: 0.12 });
+  const hoodCarbonMat = new THREE.MeshStandardMaterial({ color: 0x181e26, roughness: 0.36, metalness: 0.42 });
+  const hoodPinMat = new THREE.MeshStandardMaterial({ color: 0xd9e1e8, roughness: 0.22, metalness: 0.88 });
+  const hoodGeo = new THREE.CylinderGeometry(1.45, 1.62, 1.35, 24, 1, true, -0.58, 1.16);
+  hoodGeo.rotateX(-Math.PI / 2);
+  const hoodBase = new THREE.Mesh(hoodGeo, hoodPaintMat);
+  hoodBase.position.set(0, -1.96, -1.18);
+  hoodBase.rotation.x = 0.1;
+  const hoodStripeL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 1.24), new THREE.MeshStandardMaterial({ color: 0xf1f4f7, roughness: 0.28, metalness: 0.05 }));
+  hoodStripeL.position.set(-0.22, -0.555, -1.18);
+  hoodStripeL.rotation.x = 0.1;
+  const hoodStripeR = hoodStripeL.clone(); hoodStripeR.position.x = 0.22;
+  const hoodScoop = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.055, 0.46), hoodCarbonMat);
+  hoodScoop.position.set(0, -0.525, -1.10);
+  hoodScoop.rotation.x = 0.1;
+  const hoodVent = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.08), new THREE.MeshBasicMaterial({ color: 0x06080b }));
+  hoodVent.position.set(0, -0.502, -0.92);
+  const pinL = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.02, 10), hoodPinMat);
+  pinL.position.set(-0.62, -0.57, -1.52);
+  const pinR = pinL.clone(); pinR.position.x = 0.62;
+  hoodRig.add(hoodBase, hoodStripeL, hoodStripeR, hoodScoop, hoodVent, pinL, pinR);
+  hoodRig.visible = false;
+  camera.add(hoodRig);
+  scene.add(camera);
   const sectorKey = `rali-sectors-${pistaId}`;
   let bestSectors = {};
   try { bestSectors = JSON.parse(localStorage.getItem(sectorKey) || '{}') || {}; } catch { bestSectors = {}; }
@@ -376,6 +419,9 @@ function formatTime(ms) {
       lastCollisionSound = nowMs;
     }
     state.trauma = Math.min(1, (state.trauma || 0) + impact * 0.65);
+    if (kind === 'rail' && mundoVivo) {
+      mundoVivo.dispararFaiscas(player.position, 18);
+    }
   }
 
   function updateMuteLabels() {
@@ -426,6 +472,17 @@ function formatTime(ms) {
   updateAutoLabel();
   updateMuteLabels();
   updateShakeLabel();
+  function updateDiffLabel() {
+    const btn = document.querySelector('#diff-btn');
+    if (btn) btn.textContent = `DIFICULDADE: ${DIFF_LABELS[difficulty]}`;
+  }
+  updateDiffLabel();
+  document.querySelector('#diff-btn')?.addEventListener('click', () => {
+    difficulty = DIFF_ORDER[(DIFF_ORDER.indexOf(difficulty) + 1) % DIFF_ORDER.length];
+    try { localStorage.setItem('rali-difficulty', difficulty); } catch {}
+    rivals.forEach((r, i) => { r.baseSpeed = DIFF_SPEEDS[difficulty][i]; });
+    updateDiffLabel();
+  });
   document.querySelector('#shake-btn')?.addEventListener('click', () => {
     reduceShake = !reduceShake;
     try { localStorage.setItem('rali-reduce-shake', reduceShake ? '1' : '0'); } catch {}
@@ -477,7 +534,7 @@ function formatTime(ms) {
   state.menu = etapas.etapa13 && !state.online && !parametros.has('close') && parametros.get('jogar') !== '1';
   document.body.classList.toggle('menu', state.menu);
 
-  let tour = 0, last = null, lastCountdownInt = 0;
+  let tour = 0, last = null, lastCountdownInt = 0, prevGear = 1, prevPos = 4;
   const countdownEl = document.querySelector('#countdown');
 
   function startCountdown() {
@@ -546,11 +603,13 @@ function formatTime(ms) {
     state.roll = 0; state.pitchOffset = 0; state.gear = 1; state.rpm = 0;
     state.raceTimeMs = 0; state.sectorReached = 0; state.paused = false; state.trauma = 0;
     if (controls) controls.clearKeys();
-    const starts = [[28,-3,24.0],[55,2.7,25.0],[84,0,26.0]];
+    const starts = [[28,-3],[55,2.7],[84,0]];
     rivals.forEach((r, i) => {
       r.s = starts[i][0]; r.side = starts[i][1]; r.baseSide = starts[i][1]; r.currentSide = starts[i][1];
-      r.speed = starts[i][2]; r.baseSpeed = starts[i][2]; r.steer = 0; r.drift = 0; r.net = null;
+      r.speed = DIFF_SPEEDS[difficulty][i]; r.baseSpeed = DIFF_SPEEDS[difficulty][i];
+      r.steer = 0; r.drift = 0; r.nitroActive = false; r.net = null;
     });
+    prevGear = 1; prevPos = 4; state.drafting = false; state.braking = false;
     document.querySelector('#finish').hidden = true;
     document.querySelector('#pause-overlay').hidden = true;
     document.body.classList.remove('paused');
@@ -562,7 +621,7 @@ function formatTime(ms) {
   window.raliGame = {
     track: { id: pistaId, name: pista.nome, length: L },
     state, rivals, player,
-    pintar(hex) { tinta.value.set(hex); personalizar.value = hex === '#e53531' ? 0 : 1; },
+    pintar(hex) { tinta.value.set(hex); personalizar.value = hex === '#e53531' ? 0 : 1; if (typeof hoodPaintMat !== 'undefined') hoodPaintMat.color.set(hex); },
     correr() {
       if (audio) audio.unlock();
       state.menu = false;
@@ -708,12 +767,20 @@ function formatTime(ms) {
       const previousRivals = rivals.map(r => ({ s: r.s, side: r.currentSide }));
       const curveNow = curvatureAt(state.s);
 
+      // Detecção de vácuo (slipstream) atrás de um rival
+      state.drafting = !state.offRoad && rivals.some(r =>
+        r.active && r.car && r.car.visible &&
+        (r.s - state.s) > 3 && (r.s - state.s) < 28 &&
+        Math.abs(r.currentSide - state.side) < 2.2
+      );
+
       if (controls) {
         controls.step(state, dt, {
           coastal: etapas.etapa13,
           length: L,
           half,
           curvature: curveNow,
+          drafting: state.drafting,
           rivals: state.online ? [] : rivals
         });
       } else {
@@ -721,6 +788,13 @@ function formatTime(ms) {
         state.speed += ((off ? 16 : 30) - state.speed) * Math.min(1, dt * .4);
         state.s = Math.min(L, state.s + state.speed * dt);
       }
+
+      // Estouro de escapamento + blow-off ao subir de marcha em alta rotação
+      if ((state.gear || 1) > prevGear && state.speed > 10) {
+        if (audio && audio.playShiftPop) audio.playShiftPop();
+        if (mundoVivo) mundoVivo.dispararBackfire(player);
+      }
+      prevGear = state.gear || 1;
 
       state.raceTimeMs += dt * 1000;
 
@@ -731,31 +805,44 @@ function formatTime(ms) {
         showSector(sectorNow, state.raceTimeMs);
       }
 
-      // IA dos rivais (solo)
+      // IA competitiva dos rivais: mantém linha real (não foge do jogador!) e segue após L
       if (!state.online) {
         for (let i = 0; i < rivals.length; i++) {
           const r = rivals[i];
           if (!r.active) continue;
           const curveAhead = curvatureAt(r.s + 30);
-          const turnSlow = Math.min(4.5, Math.abs(curveAhead) * 1.1);
+          const turnSlow = Math.min(3.8, Math.abs(curveAhead) * 0.9);
           const gap = r.s - state.s;
-          const rubber = Math.max(-2.5, Math.min(2.5, -gap * 0.035));
-          const targetSpeed = Math.max(17, r.baseSpeed - turnSlow + rubber);
-          r.speed += (targetSpeed - r.speed) * Math.min(1, dt * 1.4);
-          r.s = Math.min(L, r.s + r.speed * dt);
+          const rubber = Math.max(-2.2, Math.min(3.4, -gap * 0.042));
+          const straightBoost = Math.abs(curveAhead) < 0.8 && gap < 10 && r.s < L;
+          r.nitroActive = straightBoost && (Math.sin(now * 0.0008 + i * 2) > 0.25);
+          const finishSlow = r.s >= L ? Math.max(0.42, 1 - (r.s - L) / 220) : 1;
+          const targetSpeed = Math.max(12, (r.baseSpeed - turnSlow + rubber + (r.nitroActive ? 2.6 : 0)) * finishSlow);
+          r.speed += (targetSpeed - r.speed) * Math.min(1, dt * 1.6);
+          // Continua após a linha de chegada (L + 160) para não ficar parado no meio da pista!
+          r.s = Math.min(L + 160, r.s + r.speed * dt);
 
-          // Linha ideal + desvio suave do jogador
-          let targetSide = r.baseSide + Math.sin(r.s / 110 + i * 2) * 1.4 - Math.max(-2.2, Math.min(2.2, curveAhead * 0.65));
-          if (Math.abs(r.s - state.s) < 9 && Math.abs(targetSide - state.side) < 2.4) {
-            targetSide += state.side > targetSide ? -2.2 : 2.2;
+          // Linha ideal firme (só desvia se o PRÓPRIO rival estiver vindo mais rápido ATRÁS do jogador)
+          let targetSide = r.baseSide + Math.sin(r.s / 115 + i * 2.1) * 1.25 - Math.max(-2.0, Math.min(2.0, curveAhead * 0.6));
+          if (r.s < state.s - 2 && r.s > state.s - 18 && r.speed > state.speed + 1.0 && Math.abs(targetSide - state.side) < 2.3) {
+            targetSide = state.side > 0 ? Math.max(-4.8, state.side - 3.2) : Math.min(4.8, state.side + 3.2);
           }
           targetSide = Math.max(-5.2, Math.min(5.2, targetSide));
           const dSide = targetSide - r.currentSide;
-          r.currentSide += dSide * Math.min(1, dt * 2.2);
-          r.steer = Math.max(-1, Math.min(1, dSide * 0.45));
-          r.drift = Math.max(-0.12, Math.min(0.12, -r.steer * 0.08));
+          r.currentSide += dSide * Math.min(1, dt * 1.85);
+          r.steer = Math.max(-1, Math.min(1, dSide * 0.42));
+          r.drift = Math.max(-0.12, Math.min(0.12, -r.steer * 0.07));
         }
       }
+
+      // Bônus de ultrapassagem
+      const posNow = 1 + rivals.filter(r => r.active && r.s >= state.s).length;
+      if (state.s > 40 && posNow < prevPos && !state.treino) {
+        state.nitro = Math.min(100, (state.nitro || 0) + 15);
+        if (hud && hud.showToast) hud.showToast('ULTRAPASSAGEM! +15 N₂O', 1.8);
+        if (audio) audio.playBeep(820, 0.1, 0.13);
+      }
+      prevPos = posNow;
 
       if (detalhe) {
         detalhe.record(previousS, previousSide, state.s, state.side);
@@ -799,7 +886,17 @@ function formatTime(ms) {
       camera.updateProjectionMatrix();
     }
 
+    const inHoodCam = !state.menu && !perto && state.cameraMode === 1;
+    player.visible = !inHoodCam;
+    hoodRig.visible = inHoodCam;
     place(player, state.s, state.side, state.steer, state.driftAngle, state.roll, state.pitchOffset);
+    if (mundoVivo) {
+      mundoVivo.atualizarEfeitosCarro(player, state.nitroActive, state.braking, dt);
+      for (const r of rivals) {
+        if (r.car.visible) mundoVivo.atualizarEfeitosCarro(r.car, !!r.nitroActive, false, dt);
+      }
+      mundoVivo.update(now * 0.001, dt, state.s, camera.position);
+    }
     for (const r of rivals) {
       r.car.visible = !state.treino && !state.menu && (!state.online || r.active);
       if (r.car.visible) place(r.car, r.s, r.currentSide, r.steer, r.drift, -r.steer * 0.03, 0);
@@ -832,9 +929,9 @@ function formatTime(ms) {
       look = point(state.s + (garage ? 0 : 9), garage ? (wide ? 2.45 : 1.55) : wide ? -2.7 : 3.65, garage ? (wide ? .79 : -1.2) : wide ? .78 : -2.55);
       if (!state.inicioCamera || camera.position.distanceTo(cp) > 50) { camera.position.copy(cp); state.inicioCamera = true; }
     } else if (state.cameraMode === 1 && !perto) {
-      // Capô
-      cp = point(state.s + 0.5, state.side, 1.48);
-      look = point(state.s + 26, state.side + state.steer * 1.4, 1.15);
+      // Capô esportivo limpo (sem teto quadrado do GLB)
+      cp = point(state.s + 0.9, state.side, 1.32);
+      look = point(state.s + 28, state.side + state.steer * 1.2, 1.05);
       camera.position.copy(cp);
     } else if (state.cameraMode === 2 && !perto) {
       // Para-choque

@@ -7,17 +7,24 @@ function criarLotesArvoresCosteiras(THREE,scene,recursos){
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=256;
     const ctx=canvas.getContext('2d');
+    ctx.clearRect(0,0,256,256);
     let estado=2319;
     const rand=()=>((estado=Math.imul(1664525,estado)+1013904223>>>0)/4294967296);
-    // Ramos sobrepostos, com vazios entre os conjuntos de folhas.
-    for(let i=0;i<58;i++){
-      const a=i*2.4,r=99*Math.sqrt(rand()),x=128+Math.cos(a)*r,y=128+Math.sin(a)*r*.87;
-      for(let k=0;k<19;k++){
-        const u=x+36*(rand()-.5),v=y+43*(rand()-.5);
-        const luz=Math.round(19+(255-v)*.16+rand()*14);
-        ctx.fillStyle='hsl('+Math.round(76+rand()*21)+',52%,'+luz+'%)';
+    // Núcleo orgânico denso para esconder os galhos e dar volume real à copa.
+    const core=ctx.createRadialGradient(120,118,16,128,128,118);
+    core.addColorStop(0,'rgba(78,128,38,.92)');
+    core.addColorStop(.68,'rgba(56,100,32,.86)');
+    core.addColorStop(1,'rgba(40,76,28,0)');
+    ctx.fillStyle=core;
+    ctx.beginPath();ctx.ellipse(128,128,118,106,0,0,Math.PI*2);ctx.fill();
+    for(let i=0;i<78;i++){
+      const a=i*2.39996,r=96*Math.sqrt(rand()),x=128+Math.cos(a)*r,y=128+Math.sin(a)*r*.88;
+      for(let k=0;k<18;k++){
+        const u=x+32*(rand()-.5),v=y+34*(rand()-.5);
+        const luz=Math.round(24+(255-v)*.18+rand()*16);
+        ctx.fillStyle='hsl('+Math.round(82+rand()*20)+',54%,'+luz+'%)';
         ctx.beginPath();
-        ctx.ellipse(u,v,5+rand()*6,2+rand()*3,a+rand()*1.7,0,Math.PI*2);
+        ctx.ellipse(u,v,6.5+rand()*6.5,3+rand()*3.5,a+rand()*1.8,0,Math.PI*2);
         ctx.fill();
       }
     }
@@ -30,11 +37,59 @@ function criarLotesArvoresCosteiras(THREE,scene,recursos){
   function buildVariant(seed){let state=seed>>>0;const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;},bp=[],bi=[],bc=[],bu=[],lp=[],lu=[],li=[],lc=[],cp=[],cu=[],ci=[],cc=[];
     function branch(a,b,r0,r1){const start=bp.length/3,delta=new THREE.Vector3().subVectors(b,a),dir=delta.clone().normalize(),helper=Math.abs(dir.y)>.91?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0),u=new THREE.Vector3().crossVectors(dir,helper).normalize(),v=new THREE.Vector3().crossVectors(dir,u).normalize(),segments=etapas.etapa18&&a.x===0&&a.z===0&&b.x===0&&b.z===0?10:5;for(let ring=0;ring<2;ring++){const center=ring?b:a,r=ring?r1:r0;for(let j=0;j<=segments;j++){const t=j*Math.PI*2/segments,p=center.clone().addScaledVector(u,Math.cos(t)*r).addScaledVector(v,Math.sin(t)*r);bp.push(p.x,p.y,p.z);bu.push(j/segments,center.y*6);if(etapas.etapa18)bc.push(.84,.85,.76);else bc.push(.66,.49,.32);}}for(let j=0;j<segments;j++){const a0=start+j,b0=a0+1,stride=segments+1;bi.push(a0,b0,a0+stride,b0,b0+stride,a0+stride);}}
     if(etapas.etapa16){
-      for(let i=0;i<12;i++)branch(new THREE.Vector3(0,i/12,0),new THREE.Vector3(0,(i+1)/12,0),.027-.00175*i,.027-.00175*(i+1));
-    }else branch(new THREE.Vector3(0,0,0),new THREE.Vector3(0,1,0),.027,.006);
-    for(let i=0;i<11;i++){const y=.30+i*.052,angle=i*2.399+random()*.4,len=(.24+random()*.16)*(1-y*.38),end=new THREE.Vector3(Math.cos(angle)*len,y+.10+random()*.04,Math.sin(angle)*len);branch(new THREE.Vector3(0,y,0),end,.012*(1-y*.5),.003);for(let j=0;j<4;j++){const t=.36+j*.15,twig=end.clone().lerp(new THREE.Vector3(Math.cos(angle)*len*1.25,y+.28,Math.sin(angle)*len*1.25),t),sideAngle=angle+(j%2?1:-1)*(.4+random()*.45),tip=twig.clone().add(new THREE.Vector3(Math.cos(sideAngle)*(.07+random()*.06),.035+random()*.05,Math.sin(sideAngle)*(.07+random()*.06)));if(etapas.etapa16)branch(end,twig,.003,.002);branch(twig,tip,.004,.0015);}}
+      for(let i=0;i<10;i++)branch(new THREE.Vector3(0,i*.074,0),new THREE.Vector3(0,(i+1)*.074,0),.028-.0018*i,.028-.0018*(i+1));
+    }else branch(new THREE.Vector3(0,0,0),new THREE.Vector3(0,.78,0),.027,.008);
+    // Galhos ficam estritamente dentro do volume da copa (sem espetos secos para fora).
+    const branchTips=[];
+    for(let i=0;i<10;i++){
+      const y=.30+i*.042,angle=i*2.399+random()*.35,len=(.14+random()*.09)*(1-y*.35);
+      const end=new THREE.Vector3(Math.cos(angle)*len,Math.min(.74,y+.08+random()*.04),Math.sin(angle)*len);
+      branch(new THREE.Vector3(0,y,0),end,.011*(1-y*.45),.004);
+      branchTips.push(end.clone());
+      for(let j=0;j<2;j++){
+        const sideAngle=angle+(j?1:-1)*(.45+random()*.35);
+        const mid=new THREE.Vector3(0,y,0).lerp(end,.58);
+        const tip=mid.clone().add(new THREE.Vector3(Math.cos(sideAngle)*.055,.045+random()*.03,Math.sin(sideAngle)*.055));
+        tip.y=Math.min(.75,tip.y);
+        branch(mid,tip,.005,.0025);
+        branchTips.push(tip);
+      }
+    }
     const leafColors=[[.91,.96,.72],[.98,.98,.77],[.79,.91,.62],[.92,1,.69],[.83,.94,.68]];
-    for(let cluster=0;cluster<(etapas.etapa16?32:46);cluster++){const a=cluster*2.399+random()*.7,y=.36+random()*.57,r=.13+random()*.21,cx=Math.cos(a)*r,cz=Math.sin(a)*r*.86,spread=etapas.etapa16?.118+random()*.064:.20+random()*.14;for(let plane=0;plane<4;plane++){const angle=plane*Math.PI/4+random()*.18,width=.18+random()*.10,height=.15+random()*.09,ux=Math.cos(angle)*width*.5,uz=Math.sin(angle)*width*.5,o=cp.length/3;cp.push(cx-ux,y-height*.5,cz-uz,cx+ux,y-height*.5,cz+uz,cx+ux,y+height*.5,cz+uz,cx-ux,y+height*.5,cz-uz);cu.push(0,0,1,0,1,1,0,1);ci.push(o,o+1,o+2,o,o+2,o+3);const tint=.80+random()*.20;for(let k=0;k<4;k++)cc.push(tint,tint*.98,tint*.84);}for(let j=0;j<(etapas.etapa16?12:44);j++){const theta=random()*Math.PI*2,rad=Math.sqrt(random())*spread,x=cx+Math.cos(theta)*rad,z=cz+Math.sin(theta)*rad*.86,yy=y+(random()-.5)*spread*1.25;let dir=new THREE.Vector3((random()-.5)*1.2,(random()-.20)*.85,(random()-.5)*1.2).normalize(),right=new THREE.Vector3().crossVectors(dir,Math.abs(dir.y)>.9?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0)).normalize(),length=etapas.etapa16?.008+random()*.008:.020+random()*.018,width=length*(.32+random()*.10),center=new THREE.Vector3(x,yy,z),tip=center.clone().addScaledVector(dir,length*.5),base=center.clone().addScaledVector(dir,-length*.5),o=lp.length/3;lp.push(base.x-right.x*width,base.y-right.y*width,base.z-right.z*width,base.x+right.x*width,base.y+right.y*width,base.z+right.z*width,tip.x,tip.y,tip.z);lu.push(0,0,1,0,.5,1);li.push(o,o+1,o+2);const color=leafColors[Math.floor(random()*leafColors.length)];for(let k=0;k<3;k++)lc.push(color[0],color[1],color[2]);}}
+    const totalClusters=etapas.etapa16?42:46;
+    for(let cluster=0;cluster<totalClusters;cluster++){
+      let cx,cy,cz;
+      if(etapas.etapa16 && cluster<branchTips.length){
+        const tip=branchTips[cluster];
+        cx=tip.x+(random()-.5)*.05;cy=tip.y+.02+(random()-.3)*.06;cz=tip.z+(random()-.5)*.05;
+      }else{
+        const a=cluster*2.399+random()*.5,t=cluster/totalClusters;
+        cy=.44+t*.46+random()*.06;
+        const r=(.04+.19*Math.sin(Math.min(1,t)*Math.PI))*(0.7+random()*0.4);
+        cx=Math.cos(a)*r;cz=Math.sin(a)*r*.9;
+      }
+      const y=cy,spread=etapas.etapa16?.115+random()*.055:.20+random()*.14;
+      const shadeBase=.68+Math.max(0,Math.min(1,(y-.34)/.56))*.36;
+      for(let plane=0;plane<4;plane++){
+        const angle=plane*Math.PI/4+random()*.18,width=.22+random()*.11,height=.18+random()*.09;
+        const ux=Math.cos(angle)*width*.5,uz=Math.sin(angle)*width*.5,o=cp.length/3;
+        cp.push(cx-ux,y-height*.5,cz-uz,cx+ux,y-height*.5,cz+uz,cx+ux,y+height*.5,cz+uz,cx-ux,y+height*.5,cz-uz);
+        cu.push(0,0,1,0,1,1,0,1);ci.push(o,o+1,o+2,o,o+2,o+3);
+        const tint=shadeBase*(.86+random()*.16);
+        for(let k=0;k<4;k++)cc.push(tint,tint*.99,tint*.86);
+      }
+      for(let j=0;j<(etapas.etapa16?8:44);j++){
+        const theta=random()*Math.PI*2,rad=Math.sqrt(random())*spread,x=cx+Math.cos(theta)*rad,z=cz+Math.sin(theta)*rad*.86,yy=y+(random()-.5)*spread*1.1;
+        let dir=new THREE.Vector3((random()-.5)*1.2,(random()-.20)*.85,(random()-.5)*1.2).normalize();
+        let right=new THREE.Vector3().crossVectors(dir,Math.abs(dir.y)>.9?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0)).normalize();
+        let length=etapas.etapa16?.012+random()*.01:.020+random()*.018,width=length*(.36+random()*.12);
+        let center=new THREE.Vector3(x,yy,z),tip=center.clone().addScaledVector(dir,length*.5),base=center.clone().addScaledVector(dir,-length*.5),o=lp.length/3;
+        lp.push(base.x-right.x*width,base.y-right.y*width,base.z-right.z*width,base.x+right.x*width,base.y+right.y*width,base.z+right.z*width,tip.x,tip.y,tip.z);
+        lu.push(0,0,1,0,.5,1);li.push(o,o+1,o+2);
+        const color=leafColors[Math.floor(random()*leafColors.length)];
+        for(let k=0;k<3;k++)lc.push(color[0]*shadeBase,color[1]*shadeBase,color[2]*shadeBase);
+      }
+    }
     const branches=new THREE.BufferGeometry();branches.setAttribute('position',new THREE.Float32BufferAttribute(bp,3));branches.setAttribute('color',new THREE.Float32BufferAttribute(bc,3));branches.setAttribute("uv",new THREE.Float32BufferAttribute(bu,2));branches.setIndex(bi);geometryAttributes(branches);
     const leaves=new THREE.BufferGeometry();leaves.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));leaves.setAttribute('uv',new THREE.Float32BufferAttribute(lu,2));leaves.setAttribute('color',new THREE.Float32BufferAttribute(lc,3));leaves.setIndex(li);geometryAttributes(leaves);
     const canopy=new THREE.BufferGeometry();canopy.setAttribute('position',new THREE.Float32BufferAttribute(cp,3));canopy.setAttribute('uv',new THREE.Float32BufferAttribute(cu,2));canopy.setAttribute('color',new THREE.Float32BufferAttribute(cc,3));canopy.setIndex(ci);geometryAttributes(canopy);

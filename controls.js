@@ -228,11 +228,13 @@ function criarControlesRali(canvas, options = {}) {
     state.nitroActive = nitroActive;
     if (nitroActive) state.nitro = Math.max(0, state.nitro - dt * 26);
 
-    const maxSpeed = nitroActive ? 41.0 : (offRoad ? 17.5 : 32.5);
+    const draftBonus = trackInfo.drafting ? 3.5 : 0;
+    const maxSpeed = (nitroActive ? 41.0 : (offRoad ? 17.5 : 32.8)) + draftBonus;
+    state.braking = inp.brake > 0.1 || inp.handbrake;
     let accel = 0;
     if (inp.throttle > 0.05) {
       const ratio = clamp(state.speed / maxSpeed, 0, 1);
-      const baseAccel = nitroActive ? 22.0 : (13.5 * (1 - ratio * 0.62) + 2.8);
+      const baseAccel = nitroActive ? 22.5 : (13.8 * (1 - ratio * 0.60) + 3.0 + (trackInfo.drafting ? 2.2 : 0));
       accel = baseAccel * inp.throttle;
     } else if (inp.brake > 0.05) {
       accel = state.speed > 0.5 ? -26.0 * inp.brake : 0;
@@ -244,7 +246,7 @@ function criarControlesRali(canvas, options = {}) {
     if (inp.handbrake && state.speed > 2) accel -= 5.2;
 
     const prevSpeed = state.speed;
-    state.speed = clamp(state.speed + accel * dt, 0, nitroActive ? 41.5 : 34.0);
+    state.speed = clamp(state.speed + accel * dt, 0, (nitroActive ? 41.5 : 34.5) + draftBonus);
     // Se parado e sem nitro, desaceleração suave ao passar do teto fora de pista
     if (!nitroActive && state.speed > maxSpeed) {
       state.speed += (maxSpeed - state.speed) * Math.min(1, dt * 3.5);
@@ -263,9 +265,12 @@ function criarControlesRali(canvas, options = {}) {
     const latLerp = drifting ? 3.2 : (6.8 * grip + 1.4);
     state.vSide += (targetVSide - state.vSide) * Math.min(1, dt * latLerp);
 
-    // Pequena força centrífuga da curvatura da estrada
+    // Pequena força centrífuga da curvatura + aquaplanagem sutil em poças rápidas
     const curveForce = (trackInfo.curvature || 0) * state.speed * state.speed * 0.015;
     state.vSide -= clamp(curveForce, -7, 7) * dt * (drifting ? 1.35 : 0.85);
+    if (inPuddle && state.speed > 26) {
+      state.vSide += Math.sin(state.s * 0.28) * 2.2 * dt;
+    }
     state.side += state.vSide * dt;
 
     // Ângulo visual de derrapagem (contra-esterço)
@@ -274,9 +279,11 @@ function criarControlesRali(canvas, options = {}) {
       : clamp(-state.vSide * 0.018, -0.14, 0.14);
     state.driftAngle += (driftTarget - state.driftAngle) * Math.min(1, dt * (drifting ? 5.0 : 6.5));
 
-    // Drift carrega o nitro!
+    // Drift e vácuo carregam o nitro!
     if (drifting && !offRoad) {
       state.nitro = Math.min(100, state.nitro + dt * (18 + Math.abs(state.driftAngle) * 32));
+    } else if (trackInfo.drafting && !nitroActive) {
+      state.nitro = Math.min(100, state.nitro + dt * 14);
     } else if (!nitroActive && state.speed > 12 && !offRoad) {
       // Recarga passiva lenta em velocidade de cruzeiro
       state.nitro = Math.min(100, state.nitro + dt * 1.4);

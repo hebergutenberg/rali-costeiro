@@ -233,3 +233,10 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffce22;outline-offse
 }
 @media(max-aspect-ratio:1/1){.partida{width:92vw}#inicio nav{height:20vh}#inicio nav [aria-pressed=true]{flex:3.6;padding:10px}.menu #inicio{padding:3vh 4vw}.painel-rali{margin:auto auto 4vh}}
 @media(max-height:500px){#inicio header strong{display:none}.partida{width:62vw}#inicio nav{height:34vh;min-height:0}#inicio nav strong{font-size:11px}.menu #inicio{padding:3vh 4vw}.acoes button{height:38px}.painel-rali{max-height:92vh}}
+
+/* Lens spray overlay (puddles at high speed / drafting) */
+.lens-spray-fx{position:fixed;inset:0;pointer-events:none;z-index:7;opacity:0;transition:opacity .28s ease;background:radial-gradient(circle at 12% 22%,rgba(220,245,255,.22) 0,transparent 14%),radial-gradient(circle at 86% 28%,rgba(220,245,255,.2) 0,transparent 16%),radial-gradient(circle at 18% 76%,rgba(220,245,255,.24) 0,transparent 15%),radial-gradient(circle at 82% 72%,rgba(220,245,255,.2) 0,transparent 15%),radial-gradient(ellipse at center,transparent 62%,rgba(190,235,255,.14) 100%)}
+.lens-spray-fx.active{opacity:1}
+.draft-badge{position:absolute;left:-108px;bottom:84px;padding:6px 12px;background:#1ad4ff;color:#081928;font-size:11px;font-weight:950;letter-spacing:.12em;transform:skewX(-10deg);box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap}
+.draft-badge b{color:#053a54}
+.draft-badge[hidden]{display:none}

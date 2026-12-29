@@ -128,16 +128,68 @@ function criarPaisagemCosteiraEtapa13(THREE,scene,point,comprimento,seed,marcarA
   let grassId=0;for(let s=-150;s<comprimento+160;s+=.75){for(let row=0;row<25;row++){const id=grassId++;if(hash(Math.floor(s*3),row,91)<(row<8?.035:.19))continue;addGrass(s+hash(Math.floor(s*3),row,93)*.65,-(7.94+row*.75+Math.max(0,row-8)*.72+hash(Math.floor(s*3),row,94)*.74),id);}if(hash(Math.floor(s*2),4,95)>.34){const id=grassId++;addGrass(s+hash(Math.floor(s),4,96)*3,8.9+hash(Math.floor(s),4,97)*3,id);}if(hash(Math.floor(s*2),12,98)>.48){const id=grassId++;addGrass(s+hash(Math.floor(s),12,99)*3,16+hash(Math.floor(s),12,100)*19,id);}}
   for(const c of grassChunks.values()){c.mesh.instanceMatrix.needsUpdate=true;if(c.mesh.instanceColor)c.mesh.instanceColor.needsUpdate=true;}
 
-  // Rochas de costa angulares, deformadas por ruído e texturizadas.
-  const rockBase=new THREE.IcosahedronGeometry(1,1),rockPos=rockBase.getAttribute('position');for(let i=0;i<rockPos.count;i++){const x=rockPos.getX(i),y=rockPos.getY(i),z=rockPos.getZ(i);
-    const f=1+.11*Math.sin(x*7+y*3)*Math.cos(z*5-y*2);
-    rockPos.setXYZ(i,x*f,y*f*.77,z*f);
+  // Rochas costeiras escuras (granito/basalto) ancoradas na encosta esquerda, sem flutuar no guarda-corpo.
+  const rockBase=new THREE.IcosahedronGeometry(1,2),rockPos=rockBase.getAttribute('position');
+  for(let i=0;i<rockPos.count;i++){
+    const x=rockPos.getX(i),y=rockPos.getY(i),z=rockPos.getZ(i);
+    const f=1+.14*Math.sin(x*5.2+y*3.1)*Math.cos(z*4.7-y*2.4)+.06*Math.sin(y*9.5);
+    rockPos.setXYZ(i,x*f,y*f*.62,z*f);
   }
   rockBase.computeVertexNormals();
-  const rockMat=recursos.rocha.clone();rockMat.name='rocha-costeira-PBR-iluminada';rockMat.emissive.setHex(0x28302b);rockMat.color.setHex(0xd4d0c4);rockMat.roughness=.97;rockMat.metalness=0;rockMat.userData.coastalRock=true;const rocks=new Map(),rockSize=140,rockCapacity=56,rockQ=new THREE.Quaternion(),rockScale=new THREE.Vector3(),rockPosV=new THREE.Vector3(),rockM=new THREE.Matrix4(),rockAxis=new THREE.Vector3(0,1,0);
+  const rockMat=recursos.rocha.clone();rockMat.name='rocha-costeira-basalto';rockMat.emissive.setHex(0x000000);rockMat.color.setHex(0x606663);rockMat.roughness=.95;rockMat.metalness=0;rockMat.userData.coastalRock=true;
+  const rocks=new Map(),rockSize=140,rockCapacity=56,rockQ=new THREE.Quaternion(),rockScale=new THREE.Vector3(),rockPosV=new THREE.Vector3(),rockM=new THREE.Matrix4(),rockAxis=new THREE.Vector3(0,1,0);
   function rockChunk(index){let c=rocks.get(index);if(c)return c;const mesh=new THREE.InstancedMesh(rockBase,rockMat,rockCapacity);mesh.name=`pedras-deformadas-${index}`;mesh.count=0;mesh.frustumCulled=false;mesh.userData.surfaceType=3;scene.add(mesh);c={index,mesh,count:0};rocks.set(index,c);return c;}
-  for(let s=-40,id=0;s<comprimento+100;s+=13)for(let row=0;row<2;row++,id++){if(hash(Math.floor(s),row,120)<.45)continue;const l=row===0?8.8+hash(Math.floor(s),row,121)*4.5:-(18+hash(Math.floor(s),row,121)*24),base=point(s+hash(Math.floor(s),row,122)*4,l,altura(s,l)+.30),r=.25+hash(Math.floor(s),row,123)*.65,c=rockChunk(Math.floor(s/rockSize)),slot=c.count++;if(slot>=rockCapacity)continue;rockPosV.set(base.x,base.y+r*.35,base.z);rockQ.setFromAxisAngle(rockAxis,hash(Math.floor(s),row,124)*Math.PI);rockScale.set(r*(1.02+hash(id,2)*.38),r*.68,r*(.78+hash(id,3)*.32));rockM.compose(rockPosV,rockQ,rockScale);c.mesh.setMatrixAt(slot,rockM);c.mesh.setColorAt(slot,new THREE.Color([0xbfc8c0,0xd4d0c4,0xaebcb9][Math.floor(hash(id,4)*3)]));c.mesh.count=c.count;}
+  for(let s=-40,id=0;s<comprimento+100;s+=15,id++){
+    if(hash(Math.floor(s),1,120)<.52)continue;
+    const l=-(13.5+hash(Math.floor(s),1,121)*22);
+    const r=.42+hash(Math.floor(s),1,123)*.82;
+    const base=point(s+hash(Math.floor(s),1,122)*4,l,altura(s,l)-r*.22);
+    const c=rockChunk(Math.floor(s/rockSize)),slot=c.count++;
+    if(slot>=rockCapacity)continue;
+    rockPosV.copy(base);
+    rockQ.setFromAxisAngle(rockAxis,hash(Math.floor(s),1,124)*Math.PI);
+    rockScale.set(r*(1.15+hash(id,2)*.35),r*.72,r*(.9+hash(id,3)*.32));
+    rockM.compose(rockPosV,rockQ,rockScale);
+    c.mesh.setMatrixAt(slot,rockM);
+    c.mesh.setColorAt(slot,new THREE.Color([0x50585a,0x5d615c,0x464e52][Math.floor(hash(id,4)*3)]));
+    c.mesh.count=c.count;
+  }
   for(const c of rocks.values()){c.mesh.instanceMatrix.needsUpdate=true;if(c.mesh.instanceColor)c.mesh.instanceColor.needsUpdate=true;}
+
+  // Pórtico oficial de CHEGADA em s = comprimento
+  {
+    const gCanvas=document.createElement('canvas');gCanvas.width=512;gCanvas.height=128;
+    const gCtx=gCanvas.getContext('2d');
+    for(let row=0;row<4;row++)for(let col=0;col<16;col++){
+      gCtx.fillStyle=(row+col)%2?'#111820':'#f6f8f5';
+      gCtx.fillRect(col*32,row*32,32,32);
+    }
+    gCtx.fillStyle='#ffce22';gCtx.fillRect(148,26,216,76);
+    gCtx.fillStyle='#0d1926';gCtx.font='900 44px Arial';gCtx.textAlign='center';gCtx.textBaseline='middle';
+    gCtx.fillText('CHEGADA',256,65);
+    const bannerTex=new THREE.CanvasTexture(gCanvas);bannerTex.encoding=THREE.sRGBEncoding;
+    const bannerMat=new THREE.MeshBasicMaterial({map:bannerTex,side:THREE.DoubleSide});
+    bannerMat.userData.corDireta=true;
+    const pillarMat=new THREE.MeshStandardMaterial({color:0x2b3642,roughness:.5,metalness:.6});
+    const fL=point(comprimento,-7.6,0),fR=point(comprimento,7.6,0),fC=point(comprimento,0,0),fA=point(comprimento+1,0,0);
+    const yaw=Math.atan2(fA.x-fC.x,fA.z-fC.z);
+    const pGeo=new THREE.BoxGeometry(.42,7.2,.42);
+    const pL=new THREE.Mesh(pGeo,pillarMat);pL.position.set(fL.x,fL.y+3.6,fL.z);pL.rotation.y=yaw;
+    const pR=new THREE.Mesh(pGeo,pillarMat);pR.position.set(fR.x,fR.y+3.6,fR.z);pR.rotation.y=yaw;
+    const bGeo=new THREE.BoxGeometry(15.6,1.65,.35);
+    const banner=new THREE.Mesh(bGeo,bannerMat);banner.position.set(fC.x,fC.y+6.5,fC.z);banner.rotation.y=yaw;
+    // Faixa quadriculada no asfalto
+    const lineCanvas=document.createElement('canvas');lineCanvas.width=512;lineCanvas.height=64;
+    const lCtx=lineCanvas.getContext('2d');
+    for(let row=0;row<2;row++)for(let col=0;col<16;col++){
+      lCtx.fillStyle=(row+col)%2?'#14181e':'#f5f7f2';
+      lCtx.fillRect(col*32,row*32,32,32);
+    }
+    const lineTex=new THREE.CanvasTexture(lineCanvas);lineTex.encoding=THREE.sRGBEncoding;
+    const lineMesh=new THREE.Mesh(new THREE.PlaneGeometry(14,1.8),new THREE.MeshBasicMaterial({map:lineTex,polygonOffset:true,polygonOffsetFactor:-3}));
+    lineMesh.position.set(fC.x,fC.y+.075,fC.z);lineMesh.rotation.order='YXZ';lineMesh.rotation.set(-Math.PI/2,yaw,0);
+    scene.add(pL,pR,banner,lineMesh);
+  }
 
   // Um campo contínuo em metros para mata, pedra e faixa de areia da baía.
   const pintarSerra=etapas.etapa18?criarCoresDaSerra(THREE,hash):null;

@@ -51,6 +51,7 @@
     'audio.js',
     'controls.js',
     'hud.js',
+    'mundo-vivo.js',
     'game.js',
     'tracks.js',
     'multiplayer.js'

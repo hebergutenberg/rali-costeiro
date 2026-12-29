@@ -37,6 +37,7 @@ async function run() {
     assert.equal(requested.includes('/modelos-arvores-costeiras-data.js'), false, 'unused tree data must NOT load');
     assert.equal(requested.includes('/cumulos.js'), true, 'cumulos.js MUST load');
     assert.equal(requested.includes('/modelos-rali-core.js'), true, 'modelos-rali-core.js MUST load');
+    assert.equal(requested.includes('/mundo-vivo.js'), true, 'mundo-vivo.js MUST load');
 
     await page.screenshot({ path: path.join(outDir, 'melhoria-menu.png') });
     console.log('MENU_PASS', { scriptsCount: requested.filter(p => p.endsWith('.js')).length, errors });
@@ -110,26 +111,34 @@ async function run() {
       rpmArc: true, nitroArc: true, minimap: true, speed: true, gear: true, pacenote: true, quickActionsGone: true
     }, `AAA HUD check failed: ${JSON.stringify(hudCheck)}`);
 
-    // Camera toggle & screenshot (in chase view with speed + gear + minimap + pacenote)
-    await page.screenshot({ path: path.join(outDir, 'aaa-hud-corrida.png') });
+    // Camera toggle & screenshots (chase view + sculpted hood cam!)
+    await page.screenshot({ path: path.join(outDir, 'aaa-final-corrida.png') });
     await page.keyboard.press('c');
     const camAfterC = await page.evaluate(() => window.raliGame.state.cameraMode);
     assert.equal(camAfterC, 1, 'Pressing C must switch to hood camera');
+    // Wait one frame for hoodRig to render cleanly
+    await page.waitForFunction(() => !window.raliGame.player.visible, null, { timeout: 25000 });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(outDir, 'aaa-final-capo.png') });
 
-    // Pause toggle + accessible focus + reduce-shake toggle
+    // Pause toggle + accessible focus + reduce-shake + difficulty toggle
     await page.keyboard.press('p');
     await page.waitForTimeout(80);
     const pauseCheck = await page.evaluate(() => ({
       paused: window.raliGame.state.paused,
       focusedId: document.activeElement?.id || '',
-      shakeBefore: document.querySelector('#shake-btn')?.textContent || ''
+      shakeBefore: document.querySelector('#shake-btn')?.textContent || '',
+      diffBefore: document.querySelector('#diff-btn')?.textContent || ''
     }));
     assert.equal(pauseCheck.paused, true, 'Pressing P must pause');
     assert.equal(pauseCheck.focusedId, 'resume-btn', 'Pause overlay must focus #resume-btn');
     await page.click('#shake-btn');
     const shakeAfter = await page.evaluate(() => document.querySelector('#shake-btn')?.textContent || '');
     assert.notEqual(shakeAfter, pauseCheck.shakeBefore, '#shake-btn must toggle shake label');
-    await page.click('#shake-btn'); // restore default
+    await page.click('#shake-btn');
+    await page.click('#diff-btn');
+    const diffAfter = await page.evaluate(() => document.querySelector('#diff-btn')?.textContent || '');
+    assert.notEqual(diffAfter, pauseCheck.diffBefore, '#diff-btn must toggle difficulty');
     await page.keyboard.press('p');
     assert.equal(await page.evaluate(() => window.raliGame.state.paused), false, 'Pressing P again must resume');
 

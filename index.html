@@ -11,6 +11,7 @@
 </div>
 <canvas id="game" aria-label="Pista de rali costeira"></canvas>
 <div id="nitro-fx" class="nitro-fx" aria-hidden="true"></div>
+<div id="lens-spray-fx" class="lens-spray-fx" aria-hidden="true"></div>
 
 <!-- HUD AAA Motorsport -->
 <div class="hud" aria-live="polite">
@@ -82,6 +83,7 @@
   <!-- Rodapé-direito: Cluster de Telemetria SVG (RPM + Nitro + Velocímetro + Marcha) -->
   <div class="tacho-cluster" id="tacho-cluster">
     <div id="drift-badge" class="drift-badge" hidden>DRIFT <b>+NITRO</b></div>
+    <div id="draft-badge" class="draft-badge" hidden>VÁCUO <b>+VEL</b></div>
     <div class="hud-shift-bar" id="hud-shift-bar" aria-hidden="true">
       <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
     </div>
@@ -152,6 +154,7 @@
       <button id="friends-open">JOGAR COM AMIGOS</button>
       <button id="cam-btn">CÂMERA: PERSEG.</button>
       <button id="quality-btn">QUALIDADE: ALTO</button>
+      <button id="diff-btn">DIFICULDADE: DIFÍCIL</button>
       <button id="auto-throttle-btn">AUTO-ACELERAR: NÃO</button>
       <button id="shake-btn">TREMOR: NORMAL</button>
       <button id="mute-btn">SOM: LIGADO</button>

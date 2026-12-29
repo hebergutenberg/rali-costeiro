@@ -103,7 +103,7 @@ function criarMateriaisCarroRali(THREE,dado,cor,recursos,prepararMaterial){
     if(nome.includes('chrome')||nome.includes('rim_')){mat.metalness=.72;mat.roughness=.24;}
     if(nome.includes('light_front')){mat.emissive.setHex(0xffe7bb);mat.emissiveIntensity=.3;}
     const coat=def.extensions?.KHR_materials_clearcoat;if(coat){mat.clearcoat=coat.clearcoatFactor===undefined?1:coat.clearcoatFactor;mat.clearcoatRoughness=coat.clearcoatRoughnessFactor||.1;}
-    if(nome.includes('paint')){mat.clearcoat=.18;mat.clearcoatRoughness=.34;mat.roughness=texturaCor ? .58 : .46;mat.metalness=.05;mat.envMapIntensity=.42;}
+    if(nome.includes('paint')){mat.clearcoat=.92;mat.clearcoatRoughness=.10;mat.roughness=texturaCor ? .28 : .24;mat.metalness=.14;mat.envMapIntensity=.95;}
     if(def.extensions?.KHR_materials_transmission)mat.transmission=def.extensions.KHR_materials_transmission.transmissionFactor||0;
     if(def.emissiveFactor)mat.emissive.setRGB(def.emissiveFactor[0],def.emissiveFactor[1],def.emissiveFactor[2]);
     if(prepararMaterial)prepararMaterial(mat,nome);

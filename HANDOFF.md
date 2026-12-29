@@ -1,30 +1,25 @@
 # Continuidade
 
-Status `PASS`: HUD AAA (`game-ui-ux` + `game-feel`) implementado, verificado e pronto para GitHub Pages.
+Status `PASS`: Upgrade AAA completo aplicado, testado e publicado no GitHub Pages + Cloudflare Workers.
 
 ## Entregas desta rodada
 
-- **HUD AAA orientado a eventos (`hud.js`, `index.html`, `style.css`)**:
-  - Cluster SVG de telemetria no canto inferior direito (arco de RPM com *redline pulse*, arco externo de Nitro `N₂O`, LEDs de troca de marcha, velocímetro tabular itálico e caixa de marcha com *overshoot pop*).
-  - Minimapa vetorial SVG ao vivo no canto superior esquerdo (rotacionado na direção do carro com marcadores dos rivais) + barra de progresso com 3 setores e botão compacto de pausa (`❚❚`).
-  - Placa oficial WRC de co-piloto no topo-centro (`1`–`6` com seta vetorial e cores por severidade).
-  - Classificação e cronômetro (`POS` + `TEMPO` + delta de setor `-0.00s` / `+0.00s`) no topo-direito com estética motorsport chanfrada (`skewX`).
-  - Ações secundárias movidas para o menu de pausa (`#pause-overlay`), com foco acessível automático em `#resume-btn`, `:focus-visible` dourado, `env(safe-area-inset-*)`, dica de controles com auto-fade após 5 s e vinheta sutil no Nitro.
-- ***Trauma-based camera shake* (`game.js`)**:
-  - Substituído o shake aleatório por trauma decaindo em tempo real (`trauma²`) com toggle de acessibilidade **Reduzir tremor** (`#shake-btn`, salvo no `localStorage`).
-- **Compatibilidade com GitHub Pages**:
-  - `.nojekyll` adicionado na raiz para servir todos os assets estáticos sem processamento Jekyll.
+- **Árvores corrigidas (`modelos-costa.js`)**: galhos contidos estritamente dentro do volume da copa (sem espetos secos para fora), 42 clusters de folhagem densa com gradiente vertical e `folhasDeVerao()` enriquecido.
+- **Pedras costeiras & pórtico (`paisagem-costeira.js`)**: rochas brancas low-poly flutuantes no guarda-corpo substituídas por granito/basalto escuro (`IcosahedronGeometry(1,2)`, sem `emissive`) ancorado na encosta esquerda; pórtico oficial de **`CHEGADA`** quadriculado adicionado em `s = comprimento`.
+- **Câmera do capô (`game.js`)**: capô esportivo contornado (entrada de ar em carbono + listras + pinos de rali) exclusivo da câmera do capô, eliminando o teto quadrado esticado do GLB.
+- **Áudio realista Grupo B + ambiente costeiro (`audio.js`)**: saturação `WaveShaperNode`, filtros formantes paralelos (escapamento + admissão), ruído de combustão, *backfire*/válvula *blow-off* (`playShiftPop`), *turbo spool*, ondas do mar em estéreo (LFO ~7,7 s), vento costeiro, gaivotas distantes e efeito Doppler na passagem dos aviões (`playFlyby`).
+- **Mundo vivo e efeitos ultra realistas (`mundo-vivo.js`, `modelos-rali-core.js`, `hud.js`, `style.css`)**: 3 bandos de gaivotas articuladas, 2 aviões costeiros com hélice e rastro, pintura *clearcoat* polida, chamas de escapamento (Nitro + *backfire*), luzes de freio dinâmicas, faíscas metálicas no guarda-corpo e gotículas de spray na lente (`#lens-spray-fx`).
+- **IA competitiva & gameplay profundo (`game.js`, `controls.js`)**: removido o desvio automático que fazia rivais fugirem ao ultrapassar; dificuldade selecionável (`NORMAL` / `DIFÍCIL` / `PRO`, `#diff-btn`); Nitro próprio dos rivais; rivais continuam após `L` até `L + 160` (não estacionam na pista); **vácuo (*slipstream*)**, **aquaplanagem** em poças rápidas e **bônus de ultrapassagem (`+15 N₂O`)**.
 
 ## Evidências
 
-- `node --check` em `hud.js` e `game.js`: PASS.
+- `node --check` em todos os 8 scripts alterados: PASS.
 - `node --test tests/server.test.cjs`: **4/4 PASS**.
-- `node tests/e2e-rally.cjs`: **MENU_PASS + RACE_PASS + MULTIPLAYER_PASS** (`hudCheck` 7/7 ok, `#resume-btn` focado ao pausar, `#shake-btn` ok, `outputs/aaa-hud-corrida.png` inspecionado).
+- `node tests/e2e-rally.cjs`: **MENU_PASS + RACE_PASS + MULTIPLAYER_PASS** (`mundo-vivo.js` carregado, `#diff-btn` ok, `0` erros de console).
+- Capturas inspecionadas: `outputs/aaa-final-corrida.png` e `outputs/aaa-final-capo.png`.
 
-## Multiplayer online (Cloudflare Workers + Durable Objects)
+## URLs
 
-Worker `rali-costeiro-mp` publicado em `https://rali-costeiro-mp.cloudproject-cg.workers.dev` com binding Durable Object `ROOMS` (`RallyRoom`, SQLite). Código em `cloudflare-worker/worker.js` e `cloudflare-worker/wrangler.jsonc`.
-
-`multiplayer.js` usa automaticamente o Worker quando rodando no GitHub Pages (`https://hebergutenberg.github.io/rali-costeiro/`) e mantém `server.cjs` em `localhost`/`127.0.0.1` (ou `?api=...`).
-
-Verificado em produção: `GET /api/health` (`200`), `OPTIONS /api/rooms` (`204`, CORS `*`) e fluxo completo criar → entrar → iniciar → chegada (`finishOrder: 1`) → revanche (`/reset`) → sair.
+- Jogo (GitHub Pages): https://hebergutenberg.github.io/rali-costeiro/
+- API Multiplayer (Cloudflare Workers): https://rali-costeiro-mp.cloudproject-cg.workers.dev/api/health
+- Repositório: https://github.com/hebergutenberg/rali-costeiro
