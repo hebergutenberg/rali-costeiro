@@ -111,7 +111,7 @@ function lerHdrEtapa5(buffer) {
   return {width,height,pixels};
 }
 
-function criarEtapa5(THREE, renderer, scene, etapa6 = false, camera = null, cinematica=false) {
+function criarEtapa5(THREE, renderer, scene, etapa6 = false, camera = null, cinematica=false, clima=null) {
   const shadowResolution = 1024;
   const shadow = new THREE.WebGLRenderTarget(shadowResolution,shadowResolution,{stencilBuffer:false});
   shadow.depthTexture = new THREE.DepthTexture(shadowResolution,shadowResolution,THREE.UnsignedIntType);
@@ -175,7 +175,7 @@ function criarEtapa5(THREE, renderer, scene, etapa6 = false, camera = null, cine
     if (previousEnv) previousEnv.dispose();
   }
   function panoramaInicial(){
-    if(cinematica&&etapas.etapa15&&etapas.etapa19&&typeof CUMULOS!=='undefined')return ceuDeVerao(CUMULOS);
+    if(cinematica&&etapas.etapa15&&etapas.etapa19&&typeof CUMULOS!=='undefined')return ceuDeVerao(CUMULOS,clima?.sky||null);
     const hdr=cinematica&&typeof HDR_CEU_RALI_1536!=='undefined'?HDR_CEU_RALI_1536:typeof HDR_CEU_KLOPPENHEIM_05_PURESKY_1K!=='undefined'?HDR_CEU_KLOPPENHEIM_05_PURESKY_1K:null;
     if(!cinematica||!hdr)return gerarCeuEtapa5(THREE,cinematica);
     const raw=atob(hdr),bytes=new Uint8Array(raw.length);
@@ -262,10 +262,10 @@ function criarEtapa5(THREE, renderer, scene, etapa6 = false, camera = null, cine
         vec3 normalE5=${hasNormals?'nE2':'geomE5'};
         vec3 viewE5=normalize(posCameraE5-mundoE5);
         vec3 albedoE5=clamp(diffuseColor.rgb,0.,1.);
-        ${foliage?'albedoE5=clamp(albedoE5*vec3(1.62,1.72,1.05)+vec3(.025,.045,.008),0.,1.);':''}
+        ${foliage?(clima?.treeColors?'albedoE5=clamp(albedoE5*1.12,0.,1.);':'albedoE5=clamp(albedoE5*vec3(1.62,1.72,1.05)+vec3(.025,.045,.008),0.,1.);'):''}
         vec3 diffuseE5=textureCubeUV(pmremE5,normalize(normalE5+vec3(0.,.55,0.)),1.).rgb;
         vec3 ambienteE5=albedoE5*(vec3(.20,.25,.31)+min(diffuseE5,vec3(1.0))*.58);
-        ${foliage?'ambienteE5+=albedoE5*vec3(.72,.82,.24);':''}
+        ${foliage?(clima?.treeColors?'ambienteE5+=albedoE5*vec3(.32,.29,.27);':'ambienteE5+=albedoE5*vec3(.72,.82,.24);'):''}
         ${rallyCar?'ambienteE5+=albedoE5*vec3(.14,.13,.11);':''}
         float visSolE5=visibilidadeSolE5(geomE5);
         ${foliage?'visSolE5=max(visSolE5,.58);':''}
@@ -348,10 +348,16 @@ function criarEtapa5(THREE, renderer, scene, etapa6 = false, camera = null, cine
 
 
 
-function ceuDeVerao(dados){
+function ceuDeVerao(dados, skyPreset=null){
   const width=dados.largura,height=width/2,pixels=new Float32Array(width*height*4);
   const campo=atob(dados.dados);
-  const sol=1.379,altura=.54;
+  const sol=skyPreset?.sunAzimuth ?? 1.379;
+  const altura=skyPreset?.sunHeight ?? .54;
+  const zen=skyPreset?.zenith ?? [.013,.109,.58];
+  const hor=skyPreset?.horizon ?? [.26,.45,.43];
+  const cShade=skyPreset?.cloudShade ?? [.10,.191,.39];
+  const cLight=skyPreset?.cloudLight ?? [1.78,1.49,1.18];
+  const sCol=skyPreset?.sunColor ?? [1.0,.89,.69];
   const cosSol=Math.cos(altura),sinSol=Math.sin(altura);
   const azimutes=new Float32Array(width);
   for(let x=0;x<width;x++)azimutes[x]=Math.cos(((x+.5)/width-.25)*2*Math.PI-sol);
@@ -360,9 +366,9 @@ function ceuDeVerao(dados){
     const v=Math.sin(h),l=Math.cos(h),linha=y-height/2;
     const horizonte=Math.exp(-Math.abs(v)*6.8);
     const baixo=Math.max(0,Math.min(1,1+v*13));
-    const r=(.013+.26*horizonte)*baixo+.041*(1-baixo);
-    const g=(.109+.45*horizonte)*baixo+.086*(1-baixo);
-    const b=(.58+.43*horizonte)*baixo+.106*(1-baixo);
+    const r=(zen[0]+hor[0]*horizonte)*baixo+.041*(1-baixo);
+    const g=(zen[1]+hor[1]*horizonte)*baixo+.086*(1-baixo);
+    const b=(zen[2]+hor[2]*horizonte)*baixo+.106*(1-baixo);
     for(let x=0;x<width;x++){
       const idx=(y*width+x)*4;
       const ang=Math.max(0,1-(azimutes[x]*l*cosSol+v*sinSol));
@@ -373,9 +379,9 @@ function ceuDeVerao(dados){
         alpha=campo.charCodeAt(i)/255*Math.min(1,linha/16);
         luz=campo.charCodeAt(i+1)/255*Math.min(1,linha/16);
       }
-      pixels[idx]=r*(1-alpha)+.10*alpha+1.78*luz+halo;
-      pixels[idx+1]=g*(1-alpha)+.191*alpha+1.49*luz+halo*.89;
-      pixels[idx+2]=b*(1-alpha)+.39*alpha+1.18*luz+halo*.69;
+      pixels[idx]=r*(1-alpha)+cShade[0]*alpha+cLight[0]*luz+halo*sCol[0];
+      pixels[idx+1]=g*(1-alpha)+cShade[1]*alpha+cLight[1]*luz+halo*sCol[1];
+      pixels[idx+2]=b*(1-alpha)+cShade[2]*alpha+cLight[2]*luz+halo*sCol[2];
       pixels[idx+3]=1;
     }
   }

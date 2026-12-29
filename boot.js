@@ -52,6 +52,7 @@
     'controls.js',
     'hud.js',
     'mundo-vivo.js',
+    'cenarios-trafego.js',
     'game.js',
     'tracks.js',
     'multiplayer.js'
@@ -74,10 +75,11 @@
     'game.js': 'Montando pista…'
   };
 
+  const BOOT_VER = '20261229a';
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = src;
+      s.src = `${src}?v=${BOOT_VER}`;
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error(`Falha ao carregar ${src}`));

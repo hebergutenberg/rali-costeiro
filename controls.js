@@ -228,48 +228,47 @@ function criarControlesRali(canvas, options = {}) {
     state.nitroActive = nitroActive;
     if (nitroActive) state.nitro = Math.max(0, state.nitro - dt * 26);
 
-    const draftBonus = trackInfo.drafting ? 3.5 : 0;
-    const maxSpeed = (nitroActive ? 41.0 : (offRoad ? 17.5 : 32.8)) + draftBonus;
+    const draftBonus = trackInfo.drafting ? 5.0 : 0;
+    const maxSpeed = (nitroActive ? 71.0 : (offRoad ? 28.0 : 56.0)) + draftBonus;
     state.braking = inp.brake > 0.1 || inp.handbrake;
     let accel = 0;
     if (inp.throttle > 0.05) {
       const ratio = clamp(state.speed / maxSpeed, 0, 1);
-      const baseAccel = nitroActive ? 22.5 : (13.8 * (1 - ratio * 0.60) + 3.0 + (trackInfo.drafting ? 2.2 : 0));
+      const baseAccel = nitroActive ? 34.0 : (24.0 * (1 - ratio * 0.58) + 4.5 + (trackInfo.drafting ? 3.5 : 0));
       accel = baseAccel * inp.throttle;
     } else if (inp.brake > 0.05) {
-      accel = state.speed > 0.5 ? -26.0 * inp.brake : 0;
+      accel = state.speed > 0.5 ? -42.0 * inp.brake : 0;
     } else {
       // Freio motor / arrasto natural
-      accel = -Math.min(state.speed, 3.8 + state.speed * 0.16);
+      accel = -Math.min(state.speed, 5.2 + state.speed * 0.14);
     }
-    if (offRoad && state.speed > maxSpeed) accel -= 11.0;
-    if (inp.handbrake && state.speed > 2) accel -= 5.2;
+    if (offRoad && state.speed > maxSpeed) accel -= 16.0;
+    if (inp.handbrake && state.speed > 2) accel -= 7.5;
 
     const prevSpeed = state.speed;
-    state.speed = clamp(state.speed + accel * dt, 0, (nitroActive ? 41.5 : 34.5) + draftBonus);
-    // Se parado e sem nitro, desaceleração suave ao passar do teto fora de pista
+    state.speed = clamp(state.speed + accel * dt, 0, (nitroActive ? 72.0 : 58.0) + draftBonus);
     if (!nitroActive && state.speed > maxSpeed) {
       state.speed += (maxSpeed - state.speed) * Math.min(1, dt * 3.5);
     }
 
-    // Direção progressiva (mais firme em alta velocidade)
-    const speedFactor = clamp(state.speed / 28, 0, 1);
-    const steerRate = inp.steerTarget === 0 ? 9.5 : (7.2 - speedFactor * 2.1);
+    // Direção progressiva (firme em 200+ km/h)
+    const speedFactor = clamp(state.speed / 52, 0, 1);
+    const steerRate = inp.steerTarget === 0 ? 10.5 : (7.8 - speedFactor * 2.1);
     state.steer += (inp.steerTarget - state.steer) * Math.min(1, dt * steerRate);
 
     // Drift e inércia lateral
-    const drifting = inp.handbrake && state.speed > 9 && Math.abs(state.steer) > 0.08;
+    const drifting = inp.handbrake && state.speed > 14 && Math.abs(state.steer) > 0.08;
     state.drifting = drifting;
-    const latResponse = drifting ? 13.8 : 11.6 * grip;
-    const targetVSide = state.steer * latResponse * clamp(state.speed / 9, 0.25, 1.15);
-    const latLerp = drifting ? 3.2 : (6.8 * grip + 1.4);
+    const latResponse = drifting ? 16.5 : 13.8 * grip;
+    const targetVSide = state.steer * latResponse * clamp(state.speed / 14, 0.3, 1.15);
+    const latLerp = drifting ? 3.2 : (6.8 * grip + 1.5);
     state.vSide += (targetVSide - state.vSide) * Math.min(1, dt * latLerp);
 
-    // Pequena força centrífuga da curvatura + aquaplanagem sutil em poças rápidas
-    const curveForce = (trackInfo.curvature || 0) * state.speed * state.speed * 0.015;
-    state.vSide -= clamp(curveForce, -7, 7) * dt * (drifting ? 1.35 : 0.85);
-    if (inPuddle && state.speed > 26) {
-      state.vSide += Math.sin(state.s * 0.28) * 2.2 * dt;
+    // Pequena força centrífuga da curvatura + aquaplanagem sutil em poças rápidas (>158 km/h)
+    const curveForce = (trackInfo.curvature || 0) * state.speed * state.speed * 0.006;
+    state.vSide -= clamp(curveForce, -7.5, 7.5) * dt * (drifting ? 1.35 : 0.85);
+    if (inPuddle && state.speed > 44) {
+      state.vSide += Math.sin(state.s * 0.28) * 2.8 * dt;
     }
     state.side += state.vSide * dt;
 
@@ -334,10 +333,10 @@ function criarControlesRali(canvas, options = {}) {
     state.roll += (targetRoll - state.roll) * Math.min(1, dt * 8.5);
     state.pitchOffset += (targetPitch - state.pitchOffset) * Math.min(1, dt * 9.0);
 
-    // Marchas virtuais (1 a 5) e RPM normalizado (0..1)
-    const gearBounds = [0, 8.5, 15.5, 22.5, 29.0, 42.0];
+    // Marchas virtuais (1 a 6) e RPM normalizado (0..1)
+    const gearBounds = [0, 11, 20, 30, 41, 53, 75];
     let gear = 1;
-    for (let g = 1; g <= 5; g++) {
+    for (let g = 1; g <= 6; g++) {
       if (state.speed >= gearBounds[g - 1]) gear = g;
     }
     const low = gearBounds[gear - 1];

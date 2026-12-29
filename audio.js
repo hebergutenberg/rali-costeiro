@@ -298,7 +298,7 @@ function criarAudioRali() {
     try {
       const t = ctx.currentTime;
       const speed = Math.max(0, state.speed || 0);
-      const speedNorm = Math.min(1, speed / 34);
+      const speedNorm = Math.min(1, speed / 60);
 
       // Ambiente costeiro sempre presente (mesmo no menu / parado!)
       const isCoastal = !!window.etapas?.etapa13;
@@ -332,7 +332,7 @@ function criarAudioRali() {
       engCombFilter.frequency.setTargetAtTime(190 + rpm * 520, t, 0.04);
       exhaustFilt.frequency.setTargetAtTime(195 + rpm * 440 + (state.nitroActive ? 220 : 0), t, 0.04);
       intakeFilt.frequency.setTargetAtTime(640 + rpm * 980, t, 0.045);
-      engineGain.gain.setTargetAtTime(0.11 + Math.min(0.24, speed * 0.0055 + rpm * 0.08), t, 0.05);
+      engineGain.gain.setTargetAtTime(0.11 + Math.min(0.24, speed * 0.0032 + rpm * 0.08), t, 0.05);
 
       turboOsc.frequency.setTargetAtTime(1120 + rpm * 1450 + (state.nitroActive ? 420 : 0), t, 0.05);
       turboGain.gain.setTargetAtTime(state.nitroActive ? 0.048 : rpm * 0.015, t, 0.06);

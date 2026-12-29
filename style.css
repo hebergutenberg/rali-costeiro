@@ -240,3 +240,12 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffce22;outline-offse
 .draft-badge{position:absolute;left:-108px;bottom:84px;padding:6px 12px;background:#1ad4ff;color:#081928;font-size:11px;font-weight:950;letter-spacing:.12em;transform:skewX(-10deg);box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap}
 .draft-badge b{color:#053a54}
 .draft-badge[hidden]{display:none}
+
+/* Clean windshield/hood camera overlay (no boxy low-poly mesh!) */
+.windshield-fx{position:fixed;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+.windshield-fx[hidden]{display:none}
+.ws-visor{position:absolute;top:0;left:0;right:0;height:14vh;background:linear-gradient(180deg,rgba(8,14,22,.62),rgba(8,14,22,.16) 65%,transparent)}
+.ws-dash{position:absolute;bottom:0;left:-8%;right:-8%;height:6.5vh;background:linear-gradient(0deg,rgba(12,16,22,.92),rgba(20,26,34,.55) 70%,transparent);border-top:2px solid rgba(255,255,255,.12);border-radius:50% 50% 0 0 / 100% 100% 0 0}
+.ws-wiper{display:none;position:absolute;bottom:-10px;left:22%;width:4px;height:46vh;background:linear-gradient(180deg,#0f1318,#262d36);transform-origin:bottom center;opacity:.7;animation:wiperSweep 1.35s ease-in-out infinite}
+.storm-track .ws-wiper{display:block}
+@keyframes wiperSweep{0%,100%{transform:rotate(-56deg)}50%{transform:rotate(38deg)}}

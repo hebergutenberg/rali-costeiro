@@ -1,22 +1,33 @@
 # Continuidade
 
-Status `PASS`: Upgrade AAA completo aplicado, testado e publicado no GitHub Pages + Cloudflare Workers.
+Status `PASS`: Pacote AAA definitivo (6 biomas únicos, velocidade 202–256 km/h, 6 marchas, Motion Blur radial, aberração cromática, bloom HDR, tráfego contrário, barricadas, câmera de para-brisa limpa, sem bolas brancas, cache-busting `?v=20261229a`) verificado e publicado.
 
 ## Entregas desta rodada
 
-- **Árvores corrigidas (`modelos-costa.js`)**: galhos contidos estritamente dentro do volume da copa (sem espetos secos para fora), 42 clusters de folhagem densa com gradiente vertical e `folhasDeVerao()` enriquecido.
-- **Pedras costeiras & pórtico (`paisagem-costeira.js`)**: rochas brancas low-poly flutuantes no guarda-corpo substituídas por granito/basalto escuro (`IcosahedronGeometry(1,2)`, sem `emissive`) ancorado na encosta esquerda; pórtico oficial de **`CHEGADA`** quadriculado adicionado em `s = comprimento`.
-- **Câmera do capô (`game.js`)**: capô esportivo contornado (entrada de ar em carbono + listras + pinos de rali) exclusivo da câmera do capô, eliminando o teto quadrado esticado do GLB.
-- **Áudio realista Grupo B + ambiente costeiro (`audio.js`)**: saturação `WaveShaperNode`, filtros formantes paralelos (escapamento + admissão), ruído de combustão, *backfire*/válvula *blow-off* (`playShiftPop`), *turbo spool*, ondas do mar em estéreo (LFO ~7,7 s), vento costeiro, gaivotas distantes e efeito Doppler na passagem dos aviões (`playFlyby`).
-- **Mundo vivo e efeitos ultra realistas (`mundo-vivo.js`, `modelos-rali-core.js`, `hud.js`, `style.css`)**: 3 bandos de gaivotas articuladas, 2 aviões costeiros com hélice e rastro, pintura *clearcoat* polida, chamas de escapamento (Nitro + *backfire*), luzes de freio dinâmicas, faíscas metálicas no guarda-corpo e gotículas de spray na lente (`#lens-spray-fx`).
-- **IA competitiva & gameplay profundo (`game.js`, `controls.js`)**: removido o desvio automático que fazia rivais fugirem ao ultrapassar; dificuldade selecionável (`NORMAL` / `DIFÍCIL` / `PRO`, `#diff-btn`); Nitro próprio dos rivais; rivais continuam após `L` até `L + 160` (não estacionam na pista); **vácuo (*slipstream*)**, **aquaplanagem** em poças rápidas e **bônus de ultrapassagem (`+15 N₂O`)**.
+- **6 biomas visualmente distintos** (`game.js`, `etapa5.js`, `modelos-costa.js`, `paisagem-costeira.js`, `cenarios-trafego.js`):
+  1. `costa-pos-chuva` (4,8 km) — Verão azul fresco pós-chuva.
+  2. `serra-do-mar` (6,4 km) — **Outono dourado** (céu âmbar, árvores laranja/douradas, muros de pedra e mirantes de madeira).
+  3. `porto-azul` (5,4 km) — **Porto marítimo** (contêineres coloridos, faróis listrados com luz piscante e veleiros na baía).
+  4. `falésias-do-norte` (6,0 km) — **Tempestade** (céu escuro, chuva 3D suave, alertas âmbar e limpador de para-brisa animado).
+  5. `baia-verde` (5,0 km) — **Praia tropical** (palmeiras, areia dourada, guarda-sóis coloridos e mar esmeralda).
+  6. `rota-panoramica` (7,5 km) — **Pôr do sol Sakura & Torii** (árvores rosa, pétalas suaves caindo e portais Torii vermelhos cruzando a estrada).
+- **Tráfego contrário e barricadas (`cenarios-trafego.js`)**:
+  - 8 veículos estilizados (sedãs e vans com janelas/faróis/lanternas) vindo na contramão + barricadas listradas com cones e luz âmbar (faixa livre garantida).
+  - Colisão real com trauma, faíscas e som; bônus **`QUASE! +10 N₂O`** ao tirar fino acima de ~75 km/h; toggle **`#traffic-btn`** no menu de pausa.
+- **Velocidade real Grupo B & Motion Blur (`controls.js`, `etapa12.js`, `audio.js`)**:
+  - Velocidade máxima normal **`56 m/s` (~202 km/h)**, Nitro **`71 m/s` (~256 km/h)**, **6 marchas**, rivais competitivos (`171–212 km/h`).
+  - Motion Blur radial direcional nas bordas + aberração cromática sutil + bloom HDR mais vivo + FOV dinâmico visceral.
+- **Correções visuais definitivas**:
+  - Removidas totalmente as pedras/bolas brancas (`pedras-deformadas-*`).
+  - Removido o capô procedural quadrado na Câmera 1 — substituído por perspectiva limpa de para-brisa/capô (`#windshield-fx`) com limpador animado na tempestade.
+  - **Cache-busting `?v=20261229a`** em `index.html` e `boot.js`.
 
 ## Evidências
 
-- `node --check` em todos os 8 scripts alterados: PASS.
+- `node --check`: PASS em todos os 9 scripts alterados.
 - `node --test tests/server.test.cjs`: **4/4 PASS**.
-- `node tests/e2e-rally.cjs`: **MENU_PASS + RACE_PASS + MULTIPLAYER_PASS** (`mundo-vivo.js` carregado, `#diff-btn` ok, `0` erros de console).
-- Capturas inspecionadas: `outputs/aaa-final-corrida.png` e `outputs/aaa-final-capo.png`.
+- `node tests/capture-biomes.cjs`: **3/3 BIOME_PASS** com `0` erros de console (`bioma-sakura-torii.png` a 209 km/h, `bioma-baia-palmeiras.png` a 209 km/h, `bioma-tempestade.png` a 221 km/h / 6ª marcha).
+- Capturas inspecionadas visualmente via `read_file`.
 
 ## URLs
 

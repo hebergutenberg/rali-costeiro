@@ -1,5 +1,6 @@
 /* Copas costeiras originais: galhos cônicos e folhas recortadas, todos instanciados. */
-function criarLotesArvoresCosteiras(THREE,scene,recursos){
+function criarLotesArvoresCosteiras(THREE,scene,recursos,clima=null){
+  const customTreeColors=Array.isArray(clima?.treeColors)&&clima.treeColors.length>=3?clima.treeColors:null;
   const chunkSize=140,capacity=190,axis=new THREE.Vector3(0,1,0),q=new THREE.Quaternion(),scale=new THREE.Vector3(),position=new THREE.Vector3(),matrix=new THREE.Matrix4(),chunks=new Map();
   function leafTexture(){const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;const ctx=canvas.getContext('2d');ctx.clearRect(0,0,128,128);const grad=ctx.createLinearGradient(26,112,101,15);grad.addColorStop(0,'#426c37');grad.addColorStop(.48,'#82ae4d');grad.addColorStop(1,'#cee58a');ctx.fillStyle=grad;ctx.beginPath();ctx.moveTo(64,4);ctx.bezierCurveTo(84,28,111,73,64,124);ctx.bezierCurveTo(17,73,44,28,64,4);ctx.fill();ctx.strokeStyle='#527742';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(64,118);ctx.lineTo(64,13);ctx.stroke();for(let i=0;i<5;i++){const y=35+i*13;ctx.beginPath();ctx.moveTo(64,y);ctx.lineTo(48-i*2,y-9);ctx.moveTo(64,y+5);ctx.lineTo(80+i*2,y-5);ctx.stroke();}const texture=new THREE.CanvasTexture(canvas);texture.encoding=THREE.sRGBEncoding;texture.anisotropy=4;texture.needsUpdate=true;return texture;}
 
@@ -11,18 +12,19 @@ function criarLotesArvoresCosteiras(THREE,scene,recursos){
     let estado=2319;
     const rand=()=>((estado=Math.imul(1664525,estado)+1013904223>>>0)/4294967296);
     // Núcleo orgânico denso para esconder os galhos e dar volume real à copa.
+    const neutral=Boolean(customTreeColors);
     const core=ctx.createRadialGradient(120,118,16,128,128,118);
-    core.addColorStop(0,'rgba(78,128,38,.92)');
-    core.addColorStop(.68,'rgba(56,100,32,.86)');
-    core.addColorStop(1,'rgba(40,76,28,0)');
+    core.addColorStop(0,neutral?'rgba(235,235,235,.92)':'rgba(78,128,38,.92)');
+    core.addColorStop(.68,neutral?'rgba(204,204,204,.86)':'rgba(56,100,32,.86)');
+    core.addColorStop(1,neutral?'rgba(170,170,170,0)':'rgba(40,76,28,0)');
     ctx.fillStyle=core;
     ctx.beginPath();ctx.ellipse(128,128,118,106,0,0,Math.PI*2);ctx.fill();
     for(let i=0;i<78;i++){
       const a=i*2.39996,r=96*Math.sqrt(rand()),x=128+Math.cos(a)*r,y=128+Math.sin(a)*r*.88;
       for(let k=0;k<18;k++){
         const u=x+32*(rand()-.5),v=y+34*(rand()-.5);
-        const luz=Math.round(24+(255-v)*.18+rand()*16);
-        ctx.fillStyle='hsl('+Math.round(82+rand()*20)+',54%,'+luz+'%)';
+        const luz=Math.round(neutral?(60+(255-v)*.14+rand()*18):(24+(255-v)*.18+rand()*16));
+        ctx.fillStyle=neutral?('hsl(0,0%,'+Math.min(96,luz)+'%)'):('hsl('+Math.round(82+rand()*20)+',54%,'+luz+'%)');
         ctx.beginPath();
         ctx.ellipse(u,v,6.5+rand()*6.5,3+rand()*3.5,a+rand()*1.8,0,Math.PI*2);
         ctx.fill();
@@ -55,7 +57,7 @@ function criarLotesArvoresCosteiras(THREE,scene,recursos){
         branchTips.push(tip);
       }
     }
-    const leafColors=[[.91,.96,.72],[.98,.98,.77],[.79,.91,.62],[.92,1,.69],[.83,.94,.68]];
+    const leafColors=customTreeColors?[[.96,.96,.96],[1,1,1],[.88,.88,.88],[.94,.94,.94],[.92,.92,.92]]:[[.91,.96,.72],[.98,.98,.77],[.79,.91,.62],[.92,1,.69],[.83,.94,.68]];
     const totalClusters=etapas.etapa16?42:46;
     for(let cluster=0;cluster<totalClusters;cluster++){
       let cx,cy,cz;
@@ -76,7 +78,7 @@ function criarLotesArvoresCosteiras(THREE,scene,recursos){
         cp.push(cx-ux,y-height*.5,cz-uz,cx+ux,y-height*.5,cz+uz,cx+ux,y+height*.5,cz+uz,cx-ux,y+height*.5,cz-uz);
         cu.push(0,0,1,0,1,1,0,1);ci.push(o,o+1,o+2,o,o+2,o+3);
         const tint=shadeBase*(.86+random()*.16);
-        for(let k=0;k<4;k++)cc.push(tint,tint*.99,tint*.86);
+        for(let k=0;k<4;k++)cc.push(tint,customTreeColors?tint:tint*.99,customTreeColors?tint:tint*.86);
       }
       for(let j=0;j<(etapas.etapa16?8:44);j++){
         const theta=random()*Math.PI*2,rad=Math.sqrt(random())*spread,x=cx+Math.cos(theta)*rad,z=cz+Math.sin(theta)*rad*.86,yy=y+(random()-.5)*spread*1.1;
@@ -143,7 +145,7 @@ function criarLotesArvoresCosteiras(THREE,scene,recursos){
   leafMat.userData.vento='folha';
   function makeChunk(index){const leaves=[],branches=[],canopies=[];for(let variant=0;variant<3;variant++){const lm=new THREE.InstancedMesh(variants[variant].leaves,leafMat,capacity),bm=new THREE.InstancedMesh(variants[variant].branches,barkMat,capacity),cm=new THREE.InstancedMesh(variants[variant].canopy,canopyMat,capacity);lm.name=`copa-instanciada-${index}-${variant}`;bm.name=`galhos-instanciados-${index}-${variant}`;cm.name=`folhagem-densa-${index}-${variant}`;lm.count=0;bm.count=0;cm.count=0;lm.frustumCulled=false;bm.frustumCulled=false;cm.frustumCulled=false;lm.userData.surfaceType=7;bm.userData.surfaceType=7;cm.userData.surfaceType=7;scene.add(lm,bm,cm);leaves.push(lm);branches.push(bm);canopies.push(cm);}const value={index,leaves,branches,canopies,counts:[0,0,0]};chunks.set(index,value);return value;}
   return {
-    add(base,h,variant,angle,s){const c=chunks.get(Math.floor(s/chunkSize))||makeChunk(Math.floor(s/chunkSize)),slot=c.counts[variant]++;if(slot>=capacity)throw new Error(`Limite de árvores costeiras excedido no trecho ${c.index}.`);const shape=(etapas.etapa16?[1.28,.91,1.12]:[.88,1,1.12])[variant%3],size=h;position.set(base.x,base.y,base.z);q.setFromAxisAngle(axis,angle);scale.set(size*shape,size,size*(variant===1?.92:1.08));matrix.compose(position,q,scale);for(const mesh of [c.leaves[variant],c.branches[variant],c.canopies[variant]]){mesh.setMatrixAt(slot,matrix);mesh.count=c.counts[variant];}c.leaves[variant].setColorAt(slot,new THREE.Color([0xf2ffed,0xe6f3d8,0xf2edcf][variant]));c.branches[variant].setColorAt(slot,new THREE.Color(0xffffff));c.canopies[variant].setColorAt(slot,new THREE.Color([0xf2ffed,0xe6f3d8,0xf2edcf][variant]));},
+    add(base,h,variant,angle,s){const c=chunks.get(Math.floor(s/chunkSize))||makeChunk(Math.floor(s/chunkSize)),slot=c.counts[variant]++;if(slot>=capacity)throw new Error(`Limite de árvores costeiras excedido no trecho ${c.index}.`);const shape=(etapas.etapa16?[1.28,.91,1.12]:[.88,1,1.12])[variant%3],size=h;position.set(base.x,base.y,base.z);q.setFromAxisAngle(axis,angle);scale.set(size*shape,size,size*(variant===1?.92:1.08));matrix.compose(position,q,scale);for(const mesh of [c.leaves[variant],c.branches[variant],c.canopies[variant]]){mesh.setMatrixAt(slot,matrix);mesh.count=c.counts[variant];}const treePalette=customTreeColors||[0xf2ffed,0xe6f3d8,0xf2edcf];const tc=new THREE.Color(treePalette[variant%treePalette.length]);c.leaves[variant].setColorAt(slot,tc);c.branches[variant].setColorAt(slot,new THREE.Color(0xffffff));c.canopies[variant].setColorAt(slot,tc);},
     finish(){for(const c of chunks.values())for(let i=0;i<3;i++)for(const mesh of [c.leaves[i],c.branches[i],c.canopies[i]]){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}},
     update(s){for(const c of chunks.values()){const start=c.index*chunkSize,visible=start+chunkSize>=s-100&&start<=s+220;for(const mesh of [...c.leaves,...c.branches,...c.canopies])mesh.visible=visible;}}
   };

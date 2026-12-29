@@ -11,9 +11,10 @@ function criarPaisagemCosteiraEtapa13(THREE,scene,point,comprimento,seed,marcarA
   // Encosta contínua com gramado fotográfico, mas sem a faixa do asfalto por baixo.
   const sideRows=[-150,-115,-86,-62,-44,-32,-23,-16,-11,-8,-7.16,-6.85,6.85,7.16,8,8.75,9,10,11.5,13.2,17,22,28,35,shoreline];
   const terrainPos=[],terrainUv=[],terrainRoad=[],terrainSurface=[],terrainAo=[],terrainColor=[],terrainIndex=[],rowStep=4,rowCount=Math.ceil((comprimento+360)/rowStep),terrainTint=new THREE.Color();
+  const groundRightHex=clima?.groundRight??0x849497,groundLeftHex=clima?.groundLeft??0x8db562,groundEdgeHex=clima?.beachSand?0xd9c28a:0xc3d99a;
   for(let r=0;r<=rowCount;r++){
     const s=-180+r*rowStep;
-    for(const l of sideRows){const p=point(s,l,altura(s,l));terrainPos.push(p.x,p.y,p.z);terrainUv.push(s/2.6,l/2.6);terrainRoad.push(s+1,l);terrainSurface.push(l>=8.8?8:7);terrainAo.push(0);const n=noise(s,l,11),soil=smooth(28,86,Math.abs(l));terrainTint.setHex(l>=8.8?0x849497:l<0?0x8db562:0xc3d99a);const f=(.82+n*.34)*(1-soil*.12);terrainColor.push(terrainTint.r*f,terrainTint.g*f,terrainTint.b*f);}
+    for(const l of sideRows){const p=point(s,l,altura(s,l));terrainPos.push(p.x,p.y,p.z);terrainUv.push(s/2.6,l/2.6);terrainRoad.push(s+1,l);terrainSurface.push(l>=8.8?8:7);terrainAo.push(0);const n=noise(s,l,11),soil=smooth(28,86,Math.abs(l));terrainTint.setHex(l>=8.8?groundRightHex:l<0?groundLeftHex:groundEdgeHex);const f=(.82+n*.34)*(1-soil*.12);terrainColor.push(terrainTint.r*f,terrainTint.g*f,terrainTint.b*f);}
   }
   for(let r=0;r<rowCount;r++)for(let j=0;j<sideRows.length-1;j++){const a=r*sideRows.length+j,b=a+sideRows.length,c=a+1,d=b+1;if(sideRows[j]>=-7.17&&sideRows[j+1]<=7.17)continue;terrainIndex.push(a,c,b,b,c,d);}
   const terrainGeo=attrGeometry(terrainPos,terrainUv,terrainRoad,terrainSurface,terrainAo,terrainIndex,terrainColor);
@@ -79,7 +80,7 @@ function criarPaisagemCosteiraEtapa13(THREE,scene,point,comprimento,seed,marcarA
   for(let k=0;k<3;k++){const p=[],idx=[],step=4.2,n=Math.ceil((comprimento+300)/step);for(let i=0;i<=n;i++){const s=-150+i*step,w=Math.sin(s*.032+k*2.1)*.9+Math.sin(s*.071+k*3.7)*.28;for(let e=0;e<2;e++){const l=shoreline+.08+k*.85+w+(e?.46:0),q=point(s,l,altura(s,l)+.06+k*.014);p.push(q.x,q.y,q.z);}}for(let i=0;i<n;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();const f=new THREE.Mesh(g,foamMat);f.name=`espuma-em-faixa-${k}`;scene.add(f);}
 
   // Copas costeiras variadas em instâncias, com folhas recortadas e silhueta limpa no reflexo.
-  const trees=criarLotesArvoresCosteiras(THREE,scene,recursos);
+  const trees=criarLotesArvoresCosteiras(THREE,scene,recursos,clima);
   recursos.costeira.folha.userData.vento='capim';
   let treeId=0;function addTree(s,l){const h=etapas.etapa16?7+hash(treeId,2,44)*11:11+hash(treeId,2,44)*9,base=point(s,l,altura(s,l)+(etapas.etapa16?-.32:.04)),variant=Math.floor(hash(treeId,4,44)*3);trees.add(base,h,variant,hash(treeId,5,44)*Math.PI*2,s,l);if(marcarArvore)marcarArvore(s,l);treeId++;}
   for(let s=-70;s<comprimento+100;s+=7)for(let row=0;row<5;row++){if(etapas.etapa16 && row===0){if(hash(s,row,25)>.53)addTree(s+hash(s,row,26)*6,-10.6-6*hash(s,row,27));continue;}if(hash(Math.floor(s*2),row,81)<(etapas.etapa16?.36:.08))continue;addTree(s+hash(Math.floor(s*2),row,82)*6,-(11+row*9.5+hash(Math.floor(s*2),row,83)*5));}
@@ -128,33 +129,7 @@ function criarPaisagemCosteiraEtapa13(THREE,scene,point,comprimento,seed,marcarA
   let grassId=0;for(let s=-150;s<comprimento+160;s+=.75){for(let row=0;row<25;row++){const id=grassId++;if(hash(Math.floor(s*3),row,91)<(row<8?.035:.19))continue;addGrass(s+hash(Math.floor(s*3),row,93)*.65,-(7.94+row*.75+Math.max(0,row-8)*.72+hash(Math.floor(s*3),row,94)*.74),id);}if(hash(Math.floor(s*2),4,95)>.34){const id=grassId++;addGrass(s+hash(Math.floor(s),4,96)*3,8.9+hash(Math.floor(s),4,97)*3,id);}if(hash(Math.floor(s*2),12,98)>.48){const id=grassId++;addGrass(s+hash(Math.floor(s),12,99)*3,16+hash(Math.floor(s),12,100)*19,id);}}
   for(const c of grassChunks.values()){c.mesh.instanceMatrix.needsUpdate=true;if(c.mesh.instanceColor)c.mesh.instanceColor.needsUpdate=true;}
 
-  // Rochas costeiras escuras (granito/basalto) ancoradas na encosta esquerda, sem flutuar no guarda-corpo.
-  const rockBase=new THREE.IcosahedronGeometry(1,2),rockPos=rockBase.getAttribute('position');
-  for(let i=0;i<rockPos.count;i++){
-    const x=rockPos.getX(i),y=rockPos.getY(i),z=rockPos.getZ(i);
-    const f=1+.14*Math.sin(x*5.2+y*3.1)*Math.cos(z*4.7-y*2.4)+.06*Math.sin(y*9.5);
-    rockPos.setXYZ(i,x*f,y*f*.62,z*f);
-  }
-  rockBase.computeVertexNormals();
-  const rockMat=recursos.rocha.clone();rockMat.name='rocha-costeira-basalto';rockMat.emissive.setHex(0x000000);rockMat.color.setHex(0x606663);rockMat.roughness=.95;rockMat.metalness=0;rockMat.userData.coastalRock=true;
-  const rocks=new Map(),rockSize=140,rockCapacity=56,rockQ=new THREE.Quaternion(),rockScale=new THREE.Vector3(),rockPosV=new THREE.Vector3(),rockM=new THREE.Matrix4(),rockAxis=new THREE.Vector3(0,1,0);
-  function rockChunk(index){let c=rocks.get(index);if(c)return c;const mesh=new THREE.InstancedMesh(rockBase,rockMat,rockCapacity);mesh.name=`pedras-deformadas-${index}`;mesh.count=0;mesh.frustumCulled=false;mesh.userData.surfaceType=3;scene.add(mesh);c={index,mesh,count:0};rocks.set(index,c);return c;}
-  for(let s=-40,id=0;s<comprimento+100;s+=15,id++){
-    if(hash(Math.floor(s),1,120)<.52)continue;
-    const l=-(13.5+hash(Math.floor(s),1,121)*22);
-    const r=.42+hash(Math.floor(s),1,123)*.82;
-    const base=point(s+hash(Math.floor(s),1,122)*4,l,altura(s,l)-r*.22);
-    const c=rockChunk(Math.floor(s/rockSize)),slot=c.count++;
-    if(slot>=rockCapacity)continue;
-    rockPosV.copy(base);
-    rockQ.setFromAxisAngle(rockAxis,hash(Math.floor(s),1,124)*Math.PI);
-    rockScale.set(r*(1.15+hash(id,2)*.35),r*.72,r*(.9+hash(id,3)*.32));
-    rockM.compose(rockPosV,rockQ,rockScale);
-    c.mesh.setMatrixAt(slot,rockM);
-    c.mesh.setColorAt(slot,new THREE.Color([0x50585a,0x5d615c,0x464e52][Math.floor(hash(id,4)*3)]));
-    c.mesh.count=c.count;
-  }
-  for(const c of rocks.values()){c.mesh.instanceMatrix.needsUpdate=true;if(c.mesh.instanceColor)c.mesh.instanceColor.needsUpdate=true;}
+  const rocks=new Map(),rockSize=140;
 
   // Pórtico oficial de CHEGADA em s = comprimento
   {

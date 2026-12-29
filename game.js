@@ -1,40 +1,59 @@
 // Todas as distâncias e velocidades internas usam metros e segundos.
 const PISTAS_RALI = {
   'costa-pos-chuva': {
-    nome: 'Costa após a chuva', regiao: 'COSTA AZUL', tipo: 'costeira', comprimento: 4800, seed: 0x527a1,
+    nome: 'Costa após a chuva', regiao: 'VERÃO AZUL PÓS-CHUVA', tipo: 'costeira', comprimento: 4800, seed: 0x527a1,
     curva: { a: 36, p: 205, b: 18, q: 82, c: .62, r: 185, d: .42, t: 69 },
     elevacao: [[0,24],[220,20],[520,5],[920,3],[1250,10],[1560,5],[1860,16],[2140,7],[2480,14],[2850,4],[3250,18],[3650,6],[4050,15],[4450,5],[4800,9]],
-    clima: { tint: 0xf9fcff, exposure: 0.92, saturation: 1.04, waterShallow: 0x4ebeb3, waterDeep: 0x095179, fogTint: 0x437796 }
+    clima: { tint: 0xf9fcff, exposure: 0.94, saturation: 1.06, waterShallow: 0x4ebeb3, waterDeep: 0x095179, fogTint: 0x437796 }
   },
   'serra-do-mar': {
-    nome: 'Serra do mar', regiao: 'FALÉSIAS DO NORTE', tipo: 'costeira', comprimento: 6400, seed: 0x8ac31,
+    nome: 'Serra do mar', regiao: 'OUTONO DOURADO', tipo: 'costeira', comprimento: 6400, seed: 0x8ac31,
     curva: { a: 48, p: 172, b: 19, q: 63, c: 1.1, r: 148, d: .38, t: 51 },
     elevacao: [[0,34],[330,25],[680,6],[1080,4],[1420,15],[1780,6],[2100,19],[2450,6],[2800,13],[3200,22],[3620,7],[4050,18],[4480,5],[4920,24],[5400,9],[5900,16],[6400,7]],
-    clima: { tint: 0xfff3de, exposure: 0.95, saturation: 1.10, waterShallow: 0x3ea6a8, waterDeep: 0x0e3f69, fogTint: 0x6b8399 }
+    clima: {
+      tint: 0xffefd4, exposure: 0.95, saturation: 1.12, waterShallow: 0x3b9296, waterDeep: 0x0f3758, fogTint: 0x9c7c60,
+      groundLeft: 0x9a8446, groundRight: 0x7e7a6e, treeColors: [0xf29538, 0xd85a26, 0xe8bd3a],
+      sky: { zenith: [0.06, 0.14, 0.42], horizon: [0.65, 0.42, 0.24], cloudShade: [0.22, 0.20, 0.28], cloudLight: [1.95, 1.38, 0.92], sunAzimuth: 1.25, sunHeight: 0.32, sunColor: [1.1, 0.78, 0.42] }
+    }
   },
   'porto-azul': {
-    nome: 'Porto azul', regiao: 'ENSEADA DO PORTO', tipo: 'costeira', comprimento: 5400, seed: 0x3e91b,
+    nome: 'Porto azul', regiao: 'PORTO E FARÓIS', tipo: 'costeira', comprimento: 5400, seed: 0x3e91b,
     curva: { a: 20, p: 238, b: 13, q: 97, c: .3, r: 205, d: .22, t: 79 },
     elevacao: [[0,19],[300,14],[680,4],[1040,9],[1380,3],[1740,16],[2080,6],[2350,3],[2760,11],[3180,4],[3600,15],[4050,5],[4500,12],[4950,4],[5400,7]],
-    clima: { tint: 0xf4faff, exposure: 0.96, saturation: 1.07, waterShallow: 0x55d0d6, waterDeep: 0x064f8a, fogTint: 0x4c87b0 }
+    clima: {
+      tint: 0xf4fbff, exposure: 0.98, saturation: 1.10, waterShallow: 0x45cad8, waterDeep: 0x064482, fogTint: 0x568eb8,
+      sky: { zenith: [0.01, 0.16, 0.72], horizon: [0.30, 0.56, 0.68], cloudShade: [0.16, 0.26, 0.44], cloudLight: [1.95, 1.82, 1.65], sunAzimuth: 1.5, sunHeight: 0.68, sunColor: [1.0, 0.96, 0.88] }
+    }
   },
   'falésias-do-norte': {
-    nome: 'Falésias do norte', regiao: 'COSTA DE PEDRA', tipo: 'costeira', comprimento: 6000, seed: 0x427bd,
+    nome: 'Falésias do norte', regiao: 'TEMPESTADE E CHUVA', tipo: 'costeira', comprimento: 6000, seed: 0x427bd,
     curva: { a: 34, p: 164, b: 22, q: 58, c: .9, r: 137, d: .62, t: 53 },
     elevacao: [[0,29],[330,18],[720,5],[1030,12],[1400,4],[1760,18],[2100,7],[2470,16],[2900,6],[3360,21],[3800,8],[4250,15],[4720,4],[5180,17],[5600,6],[6000,8]],
-    clima: { tint: 0xeef3f8, exposure: 0.87, saturation: 0.94, waterShallow: 0x3b8f99, waterDeep: 0x0d3352, fogTint: 0x4e6678 }
+    clima: {
+      tint: 0xd9e6f0, exposure: 0.84, saturation: 0.88, waterShallow: 0x2c6670, waterDeep: 0x0a2136, fogTint: 0x3b4d5e,
+      groundLeft: 0x4c6244, groundRight: 0x5a6368, treeColors: [0x4c6652, 0x3a5242, 0x58705c],
+      sky: { zenith: [0.04, 0.07, 0.14], horizon: [0.14, 0.19, 0.26], cloudShade: [0.05, 0.07, 0.11], cloudLight: [0.42, 0.48, 0.56], sunAzimuth: 1.2, sunHeight: 0.28, sunColor: [0.55, 0.65, 0.8] }
+    }
   },
   'baia-verde': {
-    nome: 'Baía verde', regiao: 'ENSEADA ESMERALDA', tipo: 'costeira', comprimento: 5000, seed: 0x6bd52,
+    nome: 'Baía verde', regiao: 'PRAIA TROPICAL', tipo: 'costeira', comprimento: 5000, seed: 0x6bd52,
     curva: { a: 27, p: 194, b: 12, q: 74, c: .8, r: 132, d: .42, t: 47 },
     elevacao: [[0,22],[280,15],[620,3],[980,6],[1340,14],[1680,4],[1980,12],[2400,5],[2850,16],[3320,6],[3780,13],[4250,4],[4650,11],[5000,5]],
-    clima: { tint: 0xf4fff6, exposure: 0.94, saturation: 1.12, waterShallow: 0x3fd1a8, waterDeep: 0x085966, fogTint: 0x3e7d82 }
+    clima: {
+      tint: 0xf7fff8, exposure: 0.96, saturation: 1.16, waterShallow: 0x30e0b2, waterDeep: 0x066875, fogTint: 0x439aa0,
+      beachSand: true, groundRight: 0xd9c28a, groundLeft: 0x7cb856,
+      sky: { zenith: [0.01, 0.22, 0.72], horizon: [0.22, 0.62, 0.64], cloudShade: [0.15, 0.28, 0.46], cloudLight: [1.9, 1.75, 1.52], sunAzimuth: 1.55, sunHeight: 0.74, sunColor: [1.0, 0.95, 0.82] }
+    }
   },
   'rota-panoramica': {
-    nome: 'Rota panorâmica', regiao: 'MARATONA AO PÔR DO SOL', tipo: 'costeira', comprimento: 7500, seed: 0x9f31d,
+    nome: 'Rota panorâmica', regiao: 'PÔR DO SOL SAKURA', tipo: 'costeira', comprimento: 7500, seed: 0x9f31d,
     curva: { a: 42, p: 188, b: 16, q: 71, c: .95, r: 162, d: .48, t: 57 },
     elevacao: [[0,30],[360,22],[780,5],[1200,12],[1620,4],[2080,20],[2560,6],[3040,15],[3520,5],[4000,23],[4500,7],[5000,18],[5500,5],[6000,21],[6500,8],[7000,14],[7500,6]],
-    clima: { tint: 0xffe6c4, exposure: 0.96, saturation: 1.15, waterShallow: 0x58b8a8, waterDeep: 0x0f3b63, fogTint: 0x7c7b8f }
+    clima: {
+      tint: 0xffe4d6, exposure: 0.95, saturation: 1.15, waterShallow: 0x5c8eb8, waterDeep: 0x162d54, fogTint: 0x8e5d7c,
+      groundLeft: 0x7c965c, groundRight: 0x7d6c7a, treeColors: [0xffb7d5, 0xffd6e8, 0xf282b4],
+      sky: { zenith: [0.09, 0.08, 0.34], horizon: [0.82, 0.34, 0.28], cloudShade: [0.24, 0.14, 0.28], cloudLight: [2.05, 1.15, 0.96], sunAzimuth: 1.32, sunHeight: 0.24, sunColor: [1.25, 0.68, 0.42] }
+    }
   }
 };
 
@@ -58,6 +77,7 @@ document.querySelector('.brand strong').textContent = 'RALI';
 document.querySelector('.brand small').textContent = `${pista.nome.toLocaleUpperCase('pt-BR')} / ${pista.regiao}`;
 document.querySelector('.mark').textContent = etapas.etapa13 ? '≈' : '❄';
 document.body.classList.toggle('coastal-stage', etapas.etapa13);
+document.body.classList.toggle('storm-track', pistaId === 'falésias-do-norte');
 document.title = `${pista.nome} — Rali`;
 document.querySelector('#game').setAttribute('aria-label', etapas.etapa13 ? 'Pista de rali costeira' : 'Pista de rali na neve');
 const perto = parametros.get('close') === '1';
@@ -77,7 +97,7 @@ function formatTime(ms) {
   const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: true });
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc3e1ea);
   const camera = new THREE.PerspectiveCamera(57, 1, .1, 1200);
-  const ceu = etapas.etapa05 ? criarEtapa5(THREE, renderer, scene, etapas.etapa06, camera, etapas.etapa13) : null;
+  const ceu = etapas.etapa05 ? criarEtapa5(THREE, renderer, scene, etapas.etapa06, camera, etapas.etapa13, pista.clima) : null;
   if (ceu || etapas.etapa12) renderer.outputEncoding = THREE.sRGBEncoding;
   const materiaisRali = (etapas.realismo || etapas.etapa13) ? criarMateriaisRali(THREE) : null;
   if (etapas.etapa13 && materiaisRali?.costeira) {
@@ -257,9 +277,9 @@ function formatTime(ms) {
   const DIFF_ORDER = ['normal', 'dificil', 'pro'];
   const DIFF_LABELS = { normal: 'NORMAL', dificil: 'DIFÍCIL', pro: 'PRO' };
   const DIFF_SPEEDS = {
-    normal: [27.5, 28.8, 30.0],
-    dificil: [30.2, 31.6, 33.0],
-    pro: [32.0, 33.4, 34.8]
+    normal: [47.5, 49.5, 51.5],
+    dificil: [51.5, 53.8, 56.0],
+    pro: [54.5, 56.8, 59.0]
   };
   let difficulty = localStorage.getItem('rali-difficulty') || 'dificil';
   if (!DIFF_SPEEDS[difficulty]) difficulty = 'dificil';
@@ -377,33 +397,10 @@ function formatTime(ms) {
     for (const r of rivals) mundoVivo.anexarEfeitosCarro(r.car);
   }
 
-  // Capô esportivo contornado com entrada de ar em carbono e pinos de rali (somente câmera do capô)
-  const hoodRig = new THREE.Group();
-  hoodRig.name = 'capo-esportivo-camera';
-  const hoodPaintMat = new THREE.MeshPhysicalMaterial({ color: 0xc9201b, roughness: 0.24, metalness: 0.18, clearcoat: 0.85, clearcoatRoughness: 0.12 });
-  const hoodCarbonMat = new THREE.MeshStandardMaterial({ color: 0x181e26, roughness: 0.36, metalness: 0.42 });
-  const hoodPinMat = new THREE.MeshStandardMaterial({ color: 0xd9e1e8, roughness: 0.22, metalness: 0.88 });
-  const hoodGeo = new THREE.CylinderGeometry(1.45, 1.62, 1.35, 24, 1, true, -0.58, 1.16);
-  hoodGeo.rotateX(-Math.PI / 2);
-  const hoodBase = new THREE.Mesh(hoodGeo, hoodPaintMat);
-  hoodBase.position.set(0, -1.96, -1.18);
-  hoodBase.rotation.x = 0.1;
-  const hoodStripeL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 1.24), new THREE.MeshStandardMaterial({ color: 0xf1f4f7, roughness: 0.28, metalness: 0.05 }));
-  hoodStripeL.position.set(-0.22, -0.555, -1.18);
-  hoodStripeL.rotation.x = 0.1;
-  const hoodStripeR = hoodStripeL.clone(); hoodStripeR.position.x = 0.22;
-  const hoodScoop = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.055, 0.46), hoodCarbonMat);
-  hoodScoop.position.set(0, -0.525, -1.10);
-  hoodScoop.rotation.x = 0.1;
-  const hoodVent = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.08), new THREE.MeshBasicMaterial({ color: 0x06080b }));
-  hoodVent.position.set(0, -0.502, -0.92);
-  const pinL = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.02, 10), hoodPinMat);
-  pinL.position.set(-0.62, -0.57, -1.52);
-  const pinR = pinL.clone(); pinR.position.x = 0.62;
-  hoodRig.add(hoodBase, hoodStripeL, hoodStripeR, hoodScoop, hoodVent, pinL, pinR);
-  hoodRig.visible = false;
-  camera.add(hoodRig);
-  scene.add(camera);
+  const cenarioTrafego = etapas.etapa13 && typeof criarCenarioETrafego === 'function'
+    ? criarCenarioETrafego(THREE, scene, point, alturaAsfalto, L, seed, pistaId, audio)
+    : null;
+  const windshieldEl = document.querySelector('#windshield-fx');
   const sectorKey = `rali-sectors-${pistaId}`;
   let bestSectors = {};
   try { bestSectors = JSON.parse(localStorage.getItem(sectorKey) || '{}') || {}; } catch { bestSectors = {}; }
@@ -477,6 +474,14 @@ function formatTime(ms) {
     if (btn) btn.textContent = `DIFICULDADE: ${DIFF_LABELS[difficulty]}`;
   }
   updateDiffLabel();
+  function updateTrafficLabel() {
+    const btn = document.querySelector('#traffic-btn');
+    if (btn && cenarioTrafego) btn.textContent = `TRÁFEGO: ${cenarioTrafego.isTrafficEnabled() ? 'LIGADO' : 'DESLIGADO'}`;
+  }
+  updateTrafficLabel();
+  document.querySelector('#traffic-btn')?.addEventListener('click', () => {
+    if (cenarioTrafego) { cenarioTrafego.setTrafficEnabled(!cenarioTrafego.isTrafficEnabled()); updateTrafficLabel(); }
+  });
   document.querySelector('#diff-btn')?.addEventListener('click', () => {
     difficulty = DIFF_ORDER[(DIFF_ORDER.indexOf(difficulty) + 1) % DIFF_ORDER.length];
     try { localStorage.setItem('rali-difficulty', difficulty); } catch {}
@@ -614,6 +619,7 @@ function formatTime(ms) {
     document.querySelector('#pause-overlay').hidden = true;
     document.body.classList.remove('paused');
     if (hud) hud.reset();
+    if (cenarioTrafego) cenarioTrafego.reset();
     if (!state.menu && !state.waiting) startCountdown();
     last = null;
   }
@@ -621,7 +627,7 @@ function formatTime(ms) {
   window.raliGame = {
     track: { id: pistaId, name: pista.nome, length: L },
     state, rivals, player,
-    pintar(hex) { tinta.value.set(hex); personalizar.value = hex === '#e53531' ? 0 : 1; if (typeof hoodPaintMat !== 'undefined') hoodPaintMat.color.set(hex); },
+    pintar(hex) { tinta.value.set(hex); personalizar.value = hex === '#e53531' ? 0 : 1;  },
     correr() {
       if (audio) audio.unlock();
       state.menu = false;
@@ -877,10 +883,14 @@ function formatTime(ms) {
 
     if (audio) audio.update(state, !state.menu && !state.waiting && !state.finished && state.countdown <= 0);
 
-    // FOV dinâmico com velocidade e Nitro
+    // FOV dinâmico visceral (200-255 km/h) + Motion Blur radial na etapa 12
     const baseFov = innerWidth < innerHeight ? 68 : etapas.etapa13 ? 56 : 57;
-    const nitroBoostFov = state.nitroActive ? 8 : 0;
-    const targetFov = baseFov + Math.min(7, (state.speed / 32) * 7) + nitroBoostFov;
+    const nitroBoostFov = state.nitroActive ? 7 : 0;
+    const targetFov = baseFov + Math.min(14, (state.speed / 56) * 14) + nitroBoostFov;
+    if (grade && grade.setMotion) {
+      const mbNorm = Math.min(1, Math.max(0, (state.speed - 28) / 40));
+      grade.setMotion(state.menu ? 0 : mbNorm, (!state.menu && state.nitroActive) ? 1 : 0);
+    }
     if (Math.abs(targetFov - camera.fov) > 0.05) {
       camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-dt * 4));
       camera.updateProjectionMatrix();
@@ -888,7 +898,7 @@ function formatTime(ms) {
 
     const inHoodCam = !state.menu && !perto && state.cameraMode === 1;
     player.visible = !inHoodCam;
-    hoodRig.visible = inHoodCam;
+    if (windshieldEl) windshieldEl.hidden = !inHoodCam;
     place(player, state.s, state.side, state.steer, state.driftAngle, state.roll, state.pitchOffset);
     if (mundoVivo) {
       mundoVivo.atualizarEfeitosCarro(player, state.nitroActive, state.braking, dt);
@@ -896,6 +906,22 @@ function formatTime(ms) {
         if (r.car.visible) mundoVivo.atualizarEfeitosCarro(r.car, !!r.nitroActive, false, dt);
       }
       mundoVivo.update(now * 0.001, dt, state.s, camera.position);
+    }
+    if (cenarioTrafego) {
+      cenarioTrafego.update(now * 0.001, dt, state,
+        (kind, impact, pos) => {
+          state.trauma = Math.min(1, (state.trauma || 0) + impact * 0.85);
+          state.speed *= 0.56;
+          if (audio) audio.playImpact(impact);
+          if (mundoVivo && pos) mundoVivo.dispararFaiscas(pos, 22);
+          if (hud && hud.showToast) hud.showToast(kind === 'traffic' ? 'COLISÃO NO TRÁFEGO!' : 'BARRICADA!', 1.5);
+        },
+        () => {
+          state.nitro = Math.min(100, (state.nitro || 0) + 10);
+          if (audio) audio.playBeep(920, 0.08, 0.12);
+          if (hud && hud.showToast) hud.showToast('QUASE! +10 N₂O', 1.4);
+        }
+      );
     }
     for (const r of rivals) {
       r.car.visible = !state.treino && !state.menu && (!state.online || r.active);
@@ -929,9 +955,9 @@ function formatTime(ms) {
       look = point(state.s + (garage ? 0 : 9), garage ? (wide ? 2.45 : 1.55) : wide ? -2.7 : 3.65, garage ? (wide ? .79 : -1.2) : wide ? .78 : -2.55);
       if (!state.inicioCamera || camera.position.distanceTo(cp) > 50) { camera.position.copy(cp); state.inicioCamera = true; }
     } else if (state.cameraMode === 1 && !perto) {
-      // Capô esportivo limpo (sem teto quadrado do GLB)
-      cp = point(state.s + 0.9, state.side, 1.32);
-      look = point(state.s + 28, state.side + state.steer * 1.2, 1.05);
+      // Câmera limpa de para-brisa / capô (com moldura de vidro e limpador animado na tempestade)
+      cp = point(state.s + 1.45, state.side, 1.18);
+      look = point(state.s + 32, state.side + state.steer * 1.2, 1.02);
       camera.position.copy(cp);
     } else if (state.cameraMode === 2 && !perto) {
       // Para-choque
