@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Rali Costeiro</title><link rel="stylesheet" href="style.css"></head>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Rali Costeiro</title><link rel="stylesheet" href="style.css"></head>
 <body>
 <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
   <div>
@@ -10,47 +10,112 @@
   </div>
 </div>
 <canvas id="game" aria-label="Pista de rali costeira"></canvas>
-<div class="hud">
-  <div class="brand"><span class="mark">≈</span><div><strong>RALI COSTEIRO</strong><small>ETAPA 01 &nbsp; / &nbsp; COSTA AZUL</small></div></div>
-  <div class="pacenote" id="pacenote" hidden><span id="pacenote-arrow">↗</span><b id="pacenote-text">DIREITA</b></div>
-  <div class="stats">
-    <div class="stat-pos"><span>POSIÇÃO</span><b id="position">4<em> / 4</em></b></div>
-    <div><span>TEMPO</span><b id="timer">00:00<em>.00</em></b></div>
-    <div><span>MARCHA</span><b id="gear">1</b></div>
-    <div><span>VELOCIDADE</span><b id="speed">0 <em>km/h</em></b></div>
-  </div>
-</div>
-<div class="quick-actions">
-  <button id="tracks-open">ESCOLHER PISTA</button>
-  <button id="friends-open">JOGAR COM AMIGOS</button>
-  <button id="cam-btn" title="Alternar câmera (C)">CÂMERA</button>
-  <button id="mute-btn" title="Mudo (M)">SOM</button>
-  <button id="pause-btn" title="Pausar (P)">PAUSAR</button>
-</div>
-<div id="countdown" class="countdown" hidden>3</div>
-<div id="sector-toast" class="sector-toast" hidden>SETOR 1</div>
-<dialog class="tracks-dialog" id="tracks-dialog"><button class="dialog-close" data-close aria-label="Fechar">×</button><small>CAMPEONATO COSTEIRO E DE INVERNO</small><h2>Escolha a pista</h2><div class="track-options">
-  <button data-track="costa-pos-chuva"><b>01</b><strong>Costa após a chuva</strong><span>4.800 m · Costa azul</span></button>
-  <button data-track="serra-do-mar"><b>02</b><strong>Serra do mar</strong><span>6.400 m · Falésias do norte</span></button>
-  <button data-track="porto-azul"><b>03</b><strong>Porto azul</strong><span>5.400 m · Enseada do porto</span></button>
-  <button data-track="falésias-do-norte"><b>04</b><strong>Falésias do norte</strong><span>6.000 m · Costa de pedra</span></button>
-  <button data-track="baia-verde"><b>05</b><strong>Baía verde</strong><span>5.000 m · Enseada esmeralda</span></button>
-  <button data-track="rota-panoramica"><b>06</b><strong>Rota panorâmica</strong><span>7.500 m · Maratona ao pôr do sol</span></button>
-</div></dialog>
-<dialog class="tracks-dialog friends-dialog" id="friends-dialog"><button class="dialog-close" data-close aria-label="Fechar">×</button><small>MULTIPLAYER</small><h2>Rali com amigos</h2><label for="racer-name">Seu nome</label><input id="racer-name" maxlength="20" value="Piloto" autocomplete="nickname"><div class="friends-actions"><button id="create-room">CRIAR SALA</button><div><input id="room-code" maxlength="6" placeholder="CÓDIGO" aria-label="Código da sala"><button id="join-room">ENTRAR</button></div></div><section id="room-panel" hidden><p>SALA <strong id="room-code-label">—</strong> <button id="copy-invite">COPIAR CONVITE</button></p><ul id="players"></ul><small id="room-status">Convide até três amigos.</small><div class="room-controls"><button id="start-race">INICIAR CORRIDA</button><button id="leave-room">SAIR</button></div></section><small class="network-note" id="network-note">Abra pelo servidor local para criar ou entrar em salas multiplayer.</small></dialog>
-<p id="hdr-status" role="status" hidden></p>
-<div class="bottom">
-  <div class="progress">
-    <div class="progress-label"><span>PROGRESSO DA ETAPA</span><span id="distance">0 / 4.800 m</span></div>
-    <div class="track"><div id="progress-bar"></div></div>
-    <div class="nitro-wrap">
-      <span>NITRO</span>
-      <div class="nitro-track"><div id="nitro-bar"></div></div>
-      <em id="drift-badge" hidden>DRIFT</em>
+<div id="nitro-fx" class="nitro-fx" aria-hidden="true"></div>
+
+<!-- HUD AAA Motorsport -->
+<div class="hud" aria-live="polite">
+  <!-- Topo-esquerdo: Minimapa ao vivo + Progresso + Pausa discreta -->
+  <div class="hud-tl">
+    <div class="minimap-box" aria-hidden="true">
+      <svg viewBox="0 0 120 120" class="minimap-svg">
+        <defs>
+          <radialGradient id="mm-fade" cx="50%" cy="62%" r="55%">
+            <stop offset="65%" stop-color="#fff" stop-opacity="1"/>
+            <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+          </radialGradient>
+          <mask id="mm-mask"><rect width="120" height="120" fill="url(#mm-fade)"/></mask>
+        </defs>
+        <g mask="url(#mm-mask)">
+          <line x1="60" y1="0" x2="60" y2="120" stroke="rgba(255,255,255,.06)" stroke-width="1"/>
+          <line x1="0" y1="60" x2="120" y2="60" stroke="rgba(255,255,255,.06)" stroke-width="1"/>
+          <path id="hud-minimap-path" d="" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="" fill="none"/>
+          <g id="hud-minimap-rivals"></g>
+          <polygon id="hud-minimap-player" points="60,89 55,101 60,98 65,101" fill="#ffce22" stroke="#081421" stroke-width="1.2"/>
+        </g>
+      </svg>
+    </div>
+    <div class="stage-meta">
+      <div class="brand"><span class="mark">≈</span><div><strong>RALI</strong><small>ETAPA 01 · COSTA AZUL</small></div></div>
+      <div class="progress">
+        <div class="progress-label"><span>ETAPA</span><span id="distance">0 / 4.800 m</span></div>
+        <div class="track">
+          <div id="progress-bar"></div>
+          <i class="sector-tick" style="left:25%"></i>
+          <i class="sector-tick" style="left:50%"></i>
+          <i class="sector-tick" style="left:75%"></i>
+        </div>
+      </div>
+      <button id="pause-btn" class="hud-pause-btn" title="Pausar (P)" aria-label="Pausar">❚❚</button>
     </div>
   </div>
+
+  <!-- Topo-centro: Placa Oficial de Co-Piloto (WRC / DiRT Rally) -->
+  <div class="pacenote" id="pacenote" hidden>
+    <div class="pn-icon">
+      <svg viewBox="0 0 48 48" class="pn-svg">
+        <path id="pacenote-arrow-path" d="M24 38 L24 18 Q24 12 36 12" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="pn-body">
+      <b id="pacenote-grade">4</b>
+      <span id="pacenote-text">DIREITA · MÉDIA</span>
+    </div>
+  </div>
+
+  <!-- Topo-direito: Classificação + Cronômetro + Delta -->
+  <div class="hud-tr">
+    <div class="stats">
+      <div class="stat-pos">
+        <span class="stat-label">POS</span>
+        <b class="pos-val"><span id="hud-pos-num">4º</span><em id="hud-pos-total">/ 4</em></b>
+      </div>
+      <div class="stat-divider stat-pos"></div>
+      <div class="stat-time">
+        <span class="stat-label">TEMPO</span>
+        <b id="timer">00:00<em>.00</em></b>
+      </div>
+    </div>
+    <div id="sector-delta" class="sector-delta" hidden>-0.00s</div>
+  </div>
+
+  <!-- Rodapé-direito: Cluster de Telemetria SVG (RPM + Nitro + Velocímetro + Marcha) -->
+  <div class="tacho-cluster" id="tacho-cluster">
+    <div id="drift-badge" class="drift-badge" hidden>DRIFT <b>+NITRO</b></div>
+    <div class="hud-shift-bar" id="hud-shift-bar" aria-hidden="true">
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+    <svg viewBox="0 0 240 165" class="tacho-svg" aria-hidden="true">
+      <!-- Arco base de Nitro (externo esquerdo) -->
+      <path d="M 38 136 A 88 88 0 0 1 92 22" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="7" stroke-linecap="round"/>
+      <path id="hud-nitro-arc" d="M 38 136 A 88 88 0 0 1 92 22" fill="none" stroke="#28d4ff" stroke-width="7" stroke-linecap="round" stroke-dasharray="198 300" stroke-dashoffset="118"/>
+      <!-- Arco base de RPM -->
+      <path d="M 60 144 A 76 76 0 1 1 198 118" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="11" stroke-linecap="butt"/>
+      <path id="hud-rpm-arc" d="M 60 144 A 76 76 0 1 1 198 118" fill="none" stroke="#f4fbff" stroke-width="11" stroke-linecap="butt" stroke-dasharray="318.3 480" stroke-dashoffset="318.3"/>
+      <!-- Marcação Redline -->
+      <path d="M 186 58 A 76 76 0 0 1 198 118" fill="none" stroke="rgba(255,60,46,.38)" stroke-width="11"/>
+    </svg>
+    <div class="tacho-readout">
+      <div class="tacho-speed-wrap">
+        <b id="hud-speed">0</b>
+        <span>KM/H</span>
+      </div>
+      <div class="tacho-gear-box">
+        <small>M</small>
+        <b id="hud-gear">1</b>
+      </div>
+    </div>
+    <span class="nitro-mini-label">N₂O</span>
+  </div>
+</div>
+
+<div id="countdown" class="countdown" hidden>3</div>
+<div id="sector-toast" class="sector-toast" hidden>SETOR 1</div>
+
+<div class="bottom">
   <div class="hint"><span>W A S D</span> / <span>↑ ↓ ← →</span> dirigir <i>•</i> <span>Espaço</span> drift <i>•</i> <span>Shift</span> nitro <i>•</i> <span>C</span> câmera <i>•</i> <span>P</span> pausa</div>
 </div>
+
 <div class="touch-controls" id="touch-controls" aria-hidden="true">
   <div class="tc-group tc-left">
     <button id="tc-left" aria-label="Esquerda">◀</button>
@@ -62,6 +127,20 @@
     <button id="tc-nitro" aria-label="Nitro">NITRO</button>
   </div>
 </div>
+
+<dialog class="tracks-dialog" id="tracks-dialog"><button class="dialog-close" data-close aria-label="Fechar">×</button><small>CAMPEONATO COSTEIRO E DE INVERNO</small><h2>Escolha a pista</h2><div class="track-options">
+  <button data-track="costa-pos-chuva"><b>01</b><strong>Costa após a chuva</strong><span>4.800 m · Costa azul</span></button>
+  <button data-track="serra-do-mar"><b>02</b><strong>Serra do mar</strong><span>6.400 m · Falésias do norte</span></button>
+  <button data-track="porto-azul"><b>03</b><strong>Porto azul</strong><span>5.400 m · Enseada do porto</span></button>
+  <button data-track="falésias-do-norte"><b>04</b><strong>Falésias do norte</strong><span>6.000 m · Costa de pedra</span></button>
+  <button data-track="baia-verde"><b>05</b><strong>Baía verde</strong><span>5.000 m · Enseada esmeralda</span></button>
+  <button data-track="rota-panoramica"><b>06</b><strong>Rota panorâmica</strong><span>7.500 m · Maratona ao pôr do sol</span></button>
+</div></dialog>
+
+<dialog class="tracks-dialog friends-dialog" id="friends-dialog"><button class="dialog-close" data-close aria-label="Fechar">×</button><small>MULTIPLAYER</small><h2>Rali com amigos</h2><label for="racer-name">Seu nome</label><input id="racer-name" maxlength="20" value="Piloto" autocomplete="nickname"><div class="friends-actions"><button id="create-room">CRIAR SALA</button><div><input id="room-code" maxlength="6" placeholder="CÓDIGO" aria-label="Código da sala"><button id="join-room">ENTRAR</button></div></div><section id="room-panel" hidden><p>SALA <strong id="room-code-label">—</strong> <button id="copy-invite">COPIAR CONVITE</button></p><ul id="players"></ul><small id="room-status">Convide até três amigos.</small><div class="room-controls"><button id="start-race">INICIAR CORRIDA</button><button id="leave-room">SAIR</button></div></section><small class="network-note" id="network-note">Abra pelo servidor local para criar ou entrar em salas multiplayer.</small></dialog>
+
+<p id="hdr-status" role="status" hidden></p>
+
 <div id="pause-overlay" class="overlay" hidden>
   <div>
     <small>PAUSADO</small>
@@ -69,13 +148,18 @@
     <div class="pause-grid">
       <button id="resume-btn">RETOMAR</button>
       <button id="pause-restart">REINICIAR</button>
+      <button id="tracks-open">ESCOLHER PISTA</button>
+      <button id="friends-open">JOGAR COM AMIGOS</button>
+      <button id="cam-btn">CÂMERA: PERSEG.</button>
       <button id="quality-btn">QUALIDADE: ALTO</button>
       <button id="auto-throttle-btn">AUTO-ACELERAR: NÃO</button>
-      <button id="pause-mute-btn">SOM: LIGADO</button>
+      <button id="shake-btn">TREMOR: NORMAL</button>
+      <button id="mute-btn">SOM: LIGADO</button>
       <button id="pause-menu-btn">MENU PRINCIPAL</button>
     </div>
   </div>
 </div>
+
 <div id="finish" class="overlay" hidden>
   <div>
     <small id="finish-kicker">ETAPA CONCLUÍDA</small>
@@ -89,6 +173,7 @@
     </div>
   </div>
 </div>
+
 <div id="error" class="overlay" hidden><div><h1>WebGL 2 indisponível</h1><p>Abra o jogo em um navegador com WebGL 2 habilitado.</p></div></div>
 <script src="boot.js"></script>
 </body></html>

@@ -96,21 +96,45 @@ async function run() {
     await page.keyboard.up('Shift');
     await page.keyboard.up('w');
 
-    // Camera toggle & screenshot
-    await page.screenshot({ path: path.join(outDir, 'melhoria-corrida.png') });
+    // Assert AAA HUD elements exist and old quick-actions bar is gone
+    const hudCheck = await page.evaluate(() => ({
+      rpmArc: !!document.querySelector('#hud-rpm-arc'),
+      nitroArc: !!document.querySelector('#hud-nitro-arc'),
+      minimap: !!document.querySelector('#hud-minimap-path'),
+      speed: !!document.querySelector('#hud-speed'),
+      gear: !!document.querySelector('#hud-gear'),
+      pacenote: !!document.querySelector('#pacenote'),
+      quickActionsGone: !document.querySelector('.quick-actions')
+    }));
+    assert.deepEqual(hudCheck, {
+      rpmArc: true, nitroArc: true, minimap: true, speed: true, gear: true, pacenote: true, quickActionsGone: true
+    }, `AAA HUD check failed: ${JSON.stringify(hudCheck)}`);
+
+    // Camera toggle & screenshot (in chase view with speed + gear + minimap + pacenote)
+    await page.screenshot({ path: path.join(outDir, 'aaa-hud-corrida.png') });
     await page.keyboard.press('c');
     const camAfterC = await page.evaluate(() => window.raliGame.state.cameraMode);
     assert.equal(camAfterC, 1, 'Pressing C must switch to hood camera');
 
-    // Pause toggle
+    // Pause toggle + accessible focus + reduce-shake toggle
     await page.keyboard.press('p');
-    const pausedAfterP = await page.evaluate(() => window.raliGame.state.paused);
-    assert.equal(pausedAfterP, true, 'Pressing P must pause');
+    await page.waitForTimeout(80);
+    const pauseCheck = await page.evaluate(() => ({
+      paused: window.raliGame.state.paused,
+      focusedId: document.activeElement?.id || '',
+      shakeBefore: document.querySelector('#shake-btn')?.textContent || ''
+    }));
+    assert.equal(pauseCheck.paused, true, 'Pressing P must pause');
+    assert.equal(pauseCheck.focusedId, 'resume-btn', 'Pause overlay must focus #resume-btn');
+    await page.click('#shake-btn');
+    const shakeAfter = await page.evaluate(() => document.querySelector('#shake-btn')?.textContent || '');
+    assert.notEqual(shakeAfter, pauseCheck.shakeBefore, '#shake-btn must toggle shake label');
+    await page.click('#shake-btn'); // restore default
     await page.keyboard.press('p');
     assert.equal(await page.evaluate(() => window.raliGame.state.paused), false, 'Pressing P again must resume');
 
     assert.deepEqual(errors, [], `Console/page errors found: ${errors.join(' | ')}`);
-    console.log('RACE_PASS', { trackInfo, afterAccel, steerCheck, camAfterC });
+    console.log('RACE_PASS', { trackInfo, afterAccel, steerCheck, camAfterC, hudCheck, pauseCheck });
     await ctx1.close();
 
     // 3. Multiplayer E2E: real browser host tab + simulated remote guest joining, racing, finishing & rematch
@@ -122,6 +146,8 @@ async function run() {
     await pageA.goto(`${baseUrl}/?track=costa-pos-chuva&close=1&etapa15=0&etapa07=0`, { waitUntil: 'load', timeout: 120000 });
     await pageA.waitForFunction(() => Boolean(window.raliGame), null, { timeout: 120000 });
 
+    await pageA.keyboard.press('p');
+    await pageA.waitForFunction(() => !document.querySelector('#pause-overlay').hidden, null, { timeout: 10000 });
     await pageA.click('#friends-open');
     await pageA.fill('#racer-name', 'PilotoA');
     await pageA.click('#create-room');

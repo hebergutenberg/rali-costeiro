@@ -358,8 +358,15 @@ function formatTime(ms) {
     raceTimeMs: 0, paused: false, countdown: 0, sectorReached: 0,
     cameraMode: 0 // 0: chase, 1: hood, 2: bumper
   };
-  const CAM_NAMES = ['PERSEGUIÇÃO', 'CAPÔ', 'PARA-CHOQUE'];
+  const CAM_SHORT = ['PERSEG.', 'CAPÔ', 'P-CHOQUE'];
   const audio = typeof criarAudioRali === 'function' ? criarAudioRali() : null;
+  const hud = typeof criarHudAAA === 'function' ? criarHudAAA() : null;
+  const sectorKey = `rali-sectors-${pistaId}`;
+  let bestSectors = {};
+  try { bestSectors = JSON.parse(localStorage.getItem(sectorKey) || '{}') || {}; } catch { bestSectors = {}; }
+  let reduceShake = localStorage.getItem('rali-reduce-shake') === '1';
+  let shakeTime = 0;
+  state.trauma = 0;
 
   let lastCollisionSound = 0;
   function onCollision(kind, impact) {
@@ -368,21 +375,24 @@ function formatTime(ms) {
       audio.playImpact(impact);
       lastCollisionSound = nowMs;
     }
-    state.shake = Math.min(0.45, (state.shake || 0) + impact * 0.25);
+    state.trauma = Math.min(1, (state.trauma || 0) + impact * 0.65);
   }
 
   function updateMuteLabels() {
     const muted = audio ? audio.isMuted() : false;
     const m1 = document.querySelector('#mute-btn');
-    const m2 = document.querySelector('#pause-mute-btn');
-    if (m1) m1.textContent = muted ? 'MUDO' : 'SOM';
-    if (m2) m2.textContent = `SOM: ${muted ? 'MUDO' : 'LIGADO'}`;
+    if (m1) m1.textContent = `SOM: ${muted ? 'MUDO' : 'LIGADO'}`;
+  }
+
+  function updateShakeLabel() {
+    const btn = document.querySelector('#shake-btn');
+    if (btn) btn.textContent = `TREMOR: ${reduceShake ? 'REDUZIDO' : 'NORMAL'}`;
   }
 
   function cycleCamera() {
     state.cameraMode = (state.cameraMode + 1) % 3;
     const btn = document.querySelector('#cam-btn');
-    if (btn) btn.textContent = `CÂM: ${CAM_NAMES[state.cameraMode].slice(0, 6)}`;
+    if (btn) btn.textContent = `CÂMERA: ${CAM_SHORT[state.cameraMode]}`;
   }
 
   function setPaused(val) {
@@ -391,7 +401,10 @@ function formatTime(ms) {
     document.body.classList.toggle('paused', state.paused);
     const overlay = document.querySelector('#pause-overlay');
     if (overlay) overlay.hidden = !state.paused;
-    controls.setActive(!state.paused && state.countdown <= 0);
+    if (controls) controls.setActive(!state.paused && state.countdown <= 0);
+    if (state.paused) {
+      setTimeout(() => document.querySelector('#resume-btn')?.focus(), 10);
+    }
   }
 
   const controls = typeof criarControlesRali === 'function' ? criarControlesRali(canvas, {
@@ -412,6 +425,12 @@ function formatTime(ms) {
   }
   updateAutoLabel();
   updateMuteLabels();
+  updateShakeLabel();
+  document.querySelector('#shake-btn')?.addEventListener('click', () => {
+    reduceShake = !reduceShake;
+    try { localStorage.setItem('rali-reduce-shake', reduceShake ? '1' : '0'); } catch {}
+    updateShakeLabel();
+  });
 
   // Botões do HUD / pausa
   document.querySelector('#cam-btn')?.addEventListener('click', cycleCamera);
@@ -458,12 +477,8 @@ function formatTime(ms) {
   state.menu = etapas.etapa13 && !state.online && !parametros.has('close') && parametros.get('jogar') !== '1';
   document.body.classList.toggle('menu', state.menu);
 
-  let tour = 0, last = null, lastCountdownInt = 0, sectorToastTimer = 0;
+  let tour = 0, last = null, lastCountdownInt = 0;
   const countdownEl = document.querySelector('#countdown');
-  const sectorEl = document.querySelector('#sector-toast');
-  const pacenoteEl = document.querySelector('#pacenote');
-  const pacenoteArrow = document.querySelector('#pacenote-arrow');
-  const pacenoteText = document.querySelector('#pacenote-text');
 
   function startCountdown() {
     if (perto) {
@@ -479,11 +494,14 @@ function formatTime(ms) {
   }
 
   function showSector(idx, timeMs) {
-    if (!sectorEl) return;
-    sectorEl.textContent = `SETOR ${idx} · ${formatTime(timeMs)}`;
-    sectorEl.hidden = false;
-    sectorToastTimer = 2.0;
-    if (audio) audio.playBeep(660, 0.09, 0.11);
+    const prev = Number(bestSectors[idx] || 0);
+    const deltaMs = prev > 0 ? (timeMs - prev) : null;
+    if (!prev || timeMs < prev) {
+      bestSectors[idx] = Math.round(timeMs);
+      try { localStorage.setItem(sectorKey, JSON.stringify(bestSectors)); } catch {}
+    }
+    if (hud) hud.showSector(idx, timeMs, deltaMs);
+    if (audio) audio.playBeep(deltaMs !== null && deltaMs <= 0 ? 740 : 620, 0.09, 0.11);
   }
 
   const tinta = { value: new THREE.Color() }, personalizar = { value: 0 };
@@ -526,7 +544,7 @@ function formatTime(ms) {
     state.s = 0; state.side = state.online ? laneForSeat(state.seat) : 0; state.speed = 0; state.finished = false;
     state.steer = 0; state.vSide = 0; state.driftAngle = 0; state.nitro = 40;
     state.roll = 0; state.pitchOffset = 0; state.gear = 1; state.rpm = 0;
-    state.raceTimeMs = 0; state.sectorReached = 0; state.paused = false; state.shake = 0;
+    state.raceTimeMs = 0; state.sectorReached = 0; state.paused = false; state.trauma = 0;
     if (controls) controls.clearKeys();
     const starts = [[28,-3,24.0],[55,2.7,25.0],[84,0,26.0]];
     rivals.forEach((r, i) => {
@@ -536,7 +554,7 @@ function formatTime(ms) {
     document.querySelector('#finish').hidden = true;
     document.querySelector('#pause-overlay').hidden = true;
     document.body.classList.remove('paused');
-    if (sectorEl) sectorEl.hidden = true;
+    if (hud) hud.reset();
     if (!state.menu && !state.waiting) startCountdown();
     last = null;
   }
@@ -653,28 +671,6 @@ function formatTime(ms) {
     if (controls) controls.setActive(false);
   }
 
-  function updatePacenote() {
-    if (!pacenoteEl || state.menu || state.finished || state.waiting) {
-      if (pacenoteEl) pacenoteEl.hidden = true;
-      return;
-    }
-    const c1 = curvatureAt(state.s + 50);
-    const c2 = curvatureAt(state.s + 85);
-    const c = Math.abs(c1) >= Math.abs(c2) ? c1 : c2;
-    if (Math.abs(c) < 1.25) {
-      pacenoteEl.hidden = true;
-      return;
-    }
-    const isRight = c > 0;
-    const sharp = Math.abs(c) > 2.6;
-    pacenoteEl.hidden = false;
-    pacenoteEl.classList.toggle('sharp', sharp);
-    pacenoteArrow.textContent = isRight ? (sharp ? '↱' : '↗') : (sharp ? '↰' : '↖');
-    pacenoteText.textContent = sharp
-      ? (isRight ? 'DIREITA FECHADA!' : 'ESQUERDA FECHADA!')
-      : (isRight ? 'DIREITA MÉDIA' : 'ESQUERDA MÉDIA');
-  }
-
   function update(now) {
     const dt = last === null ? 0 : Math.max(0, Math.min((now - last) / 1000, .05));
     last = now;
@@ -701,11 +697,6 @@ function formatTime(ms) {
         if (countdownEl) setTimeout(() => { countdownEl.hidden = true; }, 350);
         if (controls) controls.setActive(true);
       }
-    }
-
-    if (sectorToastTimer > 0) {
-      sectorToastTimer -= dt;
-      if (sectorToastTimer <= 0 && sectorEl) sectorEl.hidden = true;
     }
 
     if (state.menu) {
@@ -860,29 +851,19 @@ function formatTime(ms) {
       if (camera.position.distanceTo(cp) > 12) camera.position.copy(cp);
       camera.position.lerp(cp, 1 - Math.exp(-dt * (etapas.etapa13 ? 10 : 4)));
     }
-    if ((state.shake || 0) > 0.005) {
-      camera.position.x += (Math.random() - 0.5) * state.shake;
-      camera.position.y += (Math.random() - 0.5) * state.shake * 0.6;
-      state.shake *= Math.exp(-dt * 12);
-    } else state.shake = 0;
+    if ((state.trauma || 0) > 0) {
+      state.trauma = Math.max(0, state.trauma - dt * 2.4);
+      const shakeAmt = state.trauma * state.trauma * (reduceShake ? 0.14 : 0.62);
+      shakeTime += dt;
+      camera.position.x += Math.sin(shakeTime * 29.0) * shakeAmt;
+      camera.position.y += Math.sin(shakeTime * 37.0 + 1.1) * shakeAmt * 0.55;
+    }
     camera.lookAt(look);
 
-    // HUD
-    const total = state.online ? 1 + rivals.filter(r => r.active).length : 4;
-    const pos = 1 + rivals.filter(r => r.active && r.s >= state.s).length;
-    document.querySelector('#position').innerHTML = `${pos}<em> / ${total}</em>`;
-    document.querySelector('#speed').innerHTML = `${Math.round(state.speed * 3.6)} <em>km/h</em>`;
-    const gearEl = document.querySelector('#gear'); if (gearEl) gearEl.textContent = String(state.gear || 1);
-    const timerEl = document.querySelector('#timer');
-    if (timerEl) {
-      const f = formatTime(state.raceTimeMs).split('.');
-      timerEl.innerHTML = `${f[0]}<em>.${f[1]}</em>`;
+    // HUD AAA (orientado a eventos)
+    if (hud) {
+      hud.update(state, rivals, { center, curvatureAt, length: L, pista }, dt);
     }
-    const nitroBar = document.querySelector('#nitro-bar'); if (nitroBar) nitroBar.style.width = `${Math.round(state.nitro)}%`;
-    const driftBadge = document.querySelector('#drift-badge'); if (driftBadge) driftBadge.hidden = !state.drifting;
-    document.querySelector('#distance').textContent = `${Math.floor(state.s).toLocaleString('pt-BR')} / ${L.toLocaleString('pt-BR')} m`;
-    document.querySelector('#progress-bar').style.width = `${(state.s / L) * 100}%`;
-    updatePacenote();
 
     if (ceu) {
       const trecho = Math.floor((state.s + 17) / 3), lateral = Math.floor(state.side / 1.5), refazer = ceu.precisaAtualizarSombra && ceu.precisaAtualizarSombra();

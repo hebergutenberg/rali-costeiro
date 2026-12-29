@@ -50,6 +50,7 @@
   scripts.push(
     'audio.js',
     'controls.js',
+    'hud.js',
     'game.js',
     'tracks.js',
     'multiplayer.js'

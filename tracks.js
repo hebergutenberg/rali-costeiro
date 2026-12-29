@@ -97,7 +97,8 @@
     for (const k of ['jogar', 'close', 'room', 'treino']) u.searchParams.delete(k);
     location.assign(u);
   };
-  const home = document.createElement('button'); home.textContent = 'MENU'; home.onclick = voltar; home.id = 'voltar-menu';
-  document.querySelector('.quick-actions').prepend(home);
-  const fim = home.cloneNode(true); fim.removeAttribute('id'); fim.onclick = voltar; $('restart').after(fim);
+  const fim = document.createElement('button');
+  fim.textContent = 'MENU';
+  fim.onclick = voltar;
+  $('restart').after(fim);
 })();
