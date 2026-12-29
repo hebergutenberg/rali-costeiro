@@ -1,18 +1,94 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Rali Costeiro</title><link rel="stylesheet" href="style.css"></head>
-<body><canvas id="game" aria-label="Pista de rali costeira"></canvas>
-<div class="hud"><div class="brand"><span class="mark">≈</span><div><strong>RALI COSTEIRO</strong><small>ETAPA 01 &nbsp; / &nbsp; COSTA AZUL</small></div></div><div class="stats"><div><span>POSIÇÃO</span><b id="position">4<em> / 4</em></b></div><div><span>VELOCIDADE</span><b id="speed">0 <em>km/h</em></b></div></div></div>
-<div class="quick-actions"><button id="tracks-open">ESCOLHER PISTA</button><button id="friends-open">JOGAR COM AMIGOS</button></div>
+<body>
+<div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
+  <div>
+    <small>CAMPEONATO DA COSTA AZUL</small>
+    <h1>Rali <i>Costeiro</i></h1>
+    <div class="loading-track"><div id="loading-bar"></div></div>
+    <p id="loading-status">Iniciando…</p>
+  </div>
+</div>
+<canvas id="game" aria-label="Pista de rali costeira"></canvas>
+<div class="hud">
+  <div class="brand"><span class="mark">≈</span><div><strong>RALI COSTEIRO</strong><small>ETAPA 01 &nbsp; / &nbsp; COSTA AZUL</small></div></div>
+  <div class="pacenote" id="pacenote" hidden><span id="pacenote-arrow">↗</span><b id="pacenote-text">DIREITA</b></div>
+  <div class="stats">
+    <div class="stat-pos"><span>POSIÇÃO</span><b id="position">4<em> / 4</em></b></div>
+    <div><span>TEMPO</span><b id="timer">00:00<em>.00</em></b></div>
+    <div><span>MARCHA</span><b id="gear">1</b></div>
+    <div><span>VELOCIDADE</span><b id="speed">0 <em>km/h</em></b></div>
+  </div>
+</div>
+<div class="quick-actions">
+  <button id="tracks-open">ESCOLHER PISTA</button>
+  <button id="friends-open">JOGAR COM AMIGOS</button>
+  <button id="cam-btn" title="Alternar câmera (C)">CÂMERA</button>
+  <button id="mute-btn" title="Mudo (M)">SOM</button>
+  <button id="pause-btn" title="Pausar (P)">PAUSAR</button>
+</div>
+<div id="countdown" class="countdown" hidden>3</div>
+<div id="sector-toast" class="sector-toast" hidden>SETOR 1</div>
 <dialog class="tracks-dialog" id="tracks-dialog"><button class="dialog-close" data-close aria-label="Fechar">×</button><small>CAMPEONATO COSTEIRO E DE INVERNO</small><h2>Escolha a pista</h2><div class="track-options">
-  <button data-track="costa-pos-chuva"><b>01</b><strong>Costa após a chuva</strong><span>2.400 m · Costa azul</span></button>
-  <button data-track="serra-do-mar"><b>02</b><strong>Serra do mar</strong><span>3.100 m · Falésias do norte</span></button>
-  <button data-track="porto-azul"><b>03</b><strong>Porto azul</strong><span>2.650 m · Enseada do porto</span></button>
-  <button data-track="falésias-do-norte"><b>04</b><strong>Falésias do norte</strong><span>2.800 m · Costa de pedra</span></button>
-  <button data-track="baia-verde"><b>05</b><strong>Baía verde</strong><span>2.250 m · Enseada esmeralda</span></button>
+  <button data-track="costa-pos-chuva"><b>01</b><strong>Costa após a chuva</strong><span>4.800 m · Costa azul</span></button>
+  <button data-track="serra-do-mar"><b>02</b><strong>Serra do mar</strong><span>6.400 m · Falésias do norte</span></button>
+  <button data-track="porto-azul"><b>03</b><strong>Porto azul</strong><span>5.400 m · Enseada do porto</span></button>
+  <button data-track="falésias-do-norte"><b>04</b><strong>Falésias do norte</strong><span>6.000 m · Costa de pedra</span></button>
+  <button data-track="baia-verde"><b>05</b><strong>Baía verde</strong><span>5.000 m · Enseada esmeralda</span></button>
+  <button data-track="rota-panoramica"><b>06</b><strong>Rota panorâmica</strong><span>7.500 m · Maratona ao pôr do sol</span></button>
 </div></dialog>
 <dialog class="tracks-dialog friends-dialog" id="friends-dialog"><button class="dialog-close" data-close aria-label="Fechar">×</button><small>MULTIPLAYER</small><h2>Rali com amigos</h2><label for="racer-name">Seu nome</label><input id="racer-name" maxlength="20" value="Piloto" autocomplete="nickname"><div class="friends-actions"><button id="create-room">CRIAR SALA</button><div><input id="room-code" maxlength="6" placeholder="CÓDIGO" aria-label="Código da sala"><button id="join-room">ENTRAR</button></div></div><section id="room-panel" hidden><p>SALA <strong id="room-code-label">—</strong> <button id="copy-invite">COPIAR CONVITE</button></p><ul id="players"></ul><small id="room-status">Convide até três amigos.</small><div class="room-controls"><button id="start-race">INICIAR CORRIDA</button><button id="leave-room">SAIR</button></div></section><small class="network-note" id="network-note">Abra pelo servidor local para criar ou entrar em salas multiplayer.</small></dialog>
 <p id="hdr-status" role="status" hidden></p>
-<div class="bottom"><div class="progress"><div class="progress-label"><span>PROGRESSO DA ETAPA</span><span id="distance">0 / 2.400 m</span></div><div class="track"><div id="progress-bar"></div></div></div><div class="hint"><span>← &nbsp; →</span> ou <span>A &nbsp; D</span> para virar <i>•</i> toque nas laterais no celular</div></div>
-<div id="finish" class="overlay" hidden><div><small>ETAPA CONCLUÍDA</small><h1>Boa corrida!</h1><p id="result"></p><button id="restart">CORRER NOVAMENTE ↗</button></div></div><div id="error" class="overlay" hidden><div><h1>WebGL 2 indisponível</h1><p>Abra o jogo em um navegador com WebGL 2 habilitado.</p></div></div>
-<script src="three.min.js"></script><script src="etapa1.js"></script><script src="etapa2.js"></script><script src="etapa3.js"></script><script src="etapa4.js"></script><script src="cumulos.js"></script><script src="etapa5.js"></script><script src="sky-costeiro-data.js"></script><script src="sky-rali-data.js"></script><script src="etapa7.js"></script><script src="etapa8.js"></script><script src="etapa9.js"></script><script src="etapa10.js"></script><script src="etapa11.js"></script><script src="etapa12.js"></script><script src="paisagem-costeira.js"></script><script src="etapa13.js"></script><script src="realismo.js"></script><script src="modelos-carro-rali-realista-data.js"></script><script src="modelos-rali.js"></script><script src="modelos-arvores-costeiras-data.js"></script><script src="modelos-arvores-costeiras.js"></script><script src="modelos-costa.js"></script><script src="game.js"></script><script src="tracks.js"></script><script src="multiplayer.js"></script></body></html>
-
+<div class="bottom">
+  <div class="progress">
+    <div class="progress-label"><span>PROGRESSO DA ETAPA</span><span id="distance">0 / 4.800 m</span></div>
+    <div class="track"><div id="progress-bar"></div></div>
+    <div class="nitro-wrap">
+      <span>NITRO</span>
+      <div class="nitro-track"><div id="nitro-bar"></div></div>
+      <em id="drift-badge" hidden>DRIFT</em>
+    </div>
+  </div>
+  <div class="hint"><span>W A S D</span> / <span>↑ ↓ ← →</span> dirigir <i>•</i> <span>Espaço</span> drift <i>•</i> <span>Shift</span> nitro <i>•</i> <span>C</span> câmera <i>•</i> <span>P</span> pausa</div>
+</div>
+<div class="touch-controls" id="touch-controls" aria-hidden="true">
+  <div class="tc-group tc-left">
+    <button id="tc-left" aria-label="Esquerda">◀</button>
+    <button id="tc-right" aria-label="Direita">▶</button>
+  </div>
+  <div class="tc-group tc-right">
+    <button id="tc-brake" aria-label="Frear">FREIO</button>
+    <button id="tc-drift" aria-label="Drift">DRIFT</button>
+    <button id="tc-nitro" aria-label="Nitro">NITRO</button>
+  </div>
+</div>
+<div id="pause-overlay" class="overlay" hidden>
+  <div>
+    <small>PAUSADO</small>
+    <h1>Corrida pausada</h1>
+    <div class="pause-grid">
+      <button id="resume-btn">RETOMAR</button>
+      <button id="pause-restart">REINICIAR</button>
+      <button id="quality-btn">QUALIDADE: ALTO</button>
+      <button id="auto-throttle-btn">AUTO-ACELERAR: NÃO</button>
+      <button id="pause-mute-btn">SOM: LIGADO</button>
+      <button id="pause-menu-btn">MENU PRINCIPAL</button>
+    </div>
+  </div>
+</div>
+<div id="finish" class="overlay" hidden>
+  <div>
+    <small id="finish-kicker">ETAPA CONCLUÍDA</small>
+    <h1>Boa corrida!</h1>
+    <p id="result"></p>
+    <p id="best-time-note" class="best-time-note"></p>
+    <ul id="standings-list" class="standings-list" hidden></ul>
+    <div class="finish-actions">
+      <button id="restart">CORRER NOVAMENTE ↗</button>
+      <button id="rematch-btn" hidden>REVANCHE NA SALA</button>
+    </div>
+  </div>
+</div>
+<div id="error" class="overlay" hidden><div><h1>WebGL 2 indisponível</h1><p>Abra o jogo em um navegador com WebGL 2 habilitado.</p></div></div>
+<script src="boot.js"></script>
+</body></html>

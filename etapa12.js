@@ -1,5 +1,9 @@
-/* Etapa 12: brilho HDR e correção de cor como último passe da cena. */
-function criarEtapa12(THREE, renderer, costeiro=false) {
+/* Etapa 12: brilho HDR, correção de cor e atmosfera por pista como último passe. */
+function criarEtapa12(THREE, renderer, costeiro=false, clima=null) {
+  const tintVec = new THREE.Color(clima?.tint ?? 0xffffff);
+  const exposure = clima?.exposure ?? (costeiro ? 0.92 : 0.85);
+  const sat = clima?.saturation ?? (costeiro ? 1.04 : 0.96);
+
   const hdr=new THREE.WebGLRenderTarget(1,1,{depthBuffer:false,type:THREE.HalfFloatType});
   const brilho=new THREE.WebGLRenderTarget(1,1,{depthBuffer:false,type:THREE.HalfFloatType});
   const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
@@ -13,8 +17,17 @@ function criarEtapa12(THREE, renderer, costeiro=false) {
         c+=luz(uvC+texel*vec2(2.,2.))+luz(uvC+texel*vec2(-2.,2.))+luz(uvC+texel*vec2(2.,-2.))+luz(uvC-texel*2.);
         gl_FragColor=vec4(c/16.,1.);}`});
   const grade=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:vert,
-    uniforms:{imagem:{value:hdr.texture},brilho:{value:brilho.texture},depth:{value:null},texel:{value:new THREE.Vector2(1,1)}},fragmentShader:`
+    uniforms:{
+      imagem:{value:hdr.texture},
+      brilho:{value:brilho.texture},
+      depth:{value:null},
+      texel:{value:new THREE.Vector2(1,1)},
+      uTint:{value:tintVec},
+      uExposure:{value:exposure},
+      uSat:{value:sat}
+    },fragmentShader:`
       varying vec2 uvC;uniform sampler2D imagem,brilho,depth;uniform vec2 texel;
+      uniform vec3 uTint;uniform float uExposure,uSat;
       float ruido(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
       vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
       void main(){
@@ -27,8 +40,9 @@ function criarEtapa12(THREE, renderer, costeiro=false) {
         float sombra=1.-smoothstep(.04,.55,lum),luz=smoothstep(.45,2.0,lum);
         c*=mix(vec3(1.),vec3(.94,.98,1.06),sombra*.55);
         c*=mix(vec3(1.),vec3(1.035,1.012,.975),luz*.65);
-        c=aces(c*${costeiro?'.92':'.85'});
-        c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,${costeiro?'1.04':'.96'});
+        c*=uTint;
+        c=aces(c*uExposure);
+        c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,uSat);
         c=(c-.5)*${costeiro?'1.02':'.96'}+.5;
         float vignette=smoothstep(.22,.80,length((uvC-.5)*vec2(1.,.85)));
         c*=1.-.095*vignette;

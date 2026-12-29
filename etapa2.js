@@ -1,10 +1,10 @@
 /* Etapa 2: memória de passagens e relevo fino calculado por fragmento. */
 function criarEtapa2(THREE, comCeu=false) {
-  const width=384, height=1024, lateral=128, data=new Uint8Array(width*height);
+  const width=1024, height=1024, lateral=128, data=new Uint8Array(width*height);
   const texture=new THREE.DataTexture(data,width,height,THREE.RedFormat,THREE.UnsignedByteType);
   texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;texture.generateMipmaps=false;texture.unpackAlignment=1;texture.needsUpdate=true;
   let dirty=false;
-  function stamp(s,side){const row=Math.floor(s);if(row<0||row>2400)return;const block=Math.floor(row/1024),y=row%1024;for(const wheel of [-1.2,1.2]){const center=Math.round((side+wheel+16)*4);for(let x=center-2;x<=center+2;x++){if(x<0||x>=lateral)continue;const weight=Math.max(0,1-Math.abs(x-center)/2.5),index=y*width+block*lateral+x,value=Math.round(weight*255);if(value>data[index]){data[index]=value;dirty=true;}}}}
+  function stamp(s,side){const row=Math.floor(s);if(row<0||row>=8192)return;const block=Math.floor(row/1024),y=row%1024;for(const wheel of [-1.2,1.2]){const center=Math.round((side+wheel+16)*4);for(let x=center-2;x<=center+2;x++){if(x<0||x>=lateral)continue;const weight=Math.max(0,1-Math.abs(x-center)/2.5),index=y*width+block*lateral+x,value=Math.round(weight*255);if(value>data[index]){data[index]=value;dirty=true;}}}}
   function record(fromS,fromSide,toS,toSide){const steps=Math.max(1,Math.ceil(Math.abs(toS-fromS)*2),Math.ceil(Math.abs(toSide-fromSide)*4));for(let i=0;i<=steps;i++){let t=i/steps;stamp(fromS+(toS-fromS)*t,fromSide+(toSide-fromSide)*t);}}
   function flush(){if(dirty){texture.needsUpdate=true;dirty=false;}}
   function reset(){data.fill(0);texture.needsUpdate=true;dirty=false;}
@@ -21,7 +21,7 @@ function criarEtapa2(THREE, comCeu=false) {
         varying vec3 vLocalEtapa2;
         float hashE2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
         float noiseE2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hashE2(i),hashE2(i+vec2(1.,0.)),f.x),mix(hashE2(i+vec2(0.,1.)),hashE2(i+vec2(1.,1.)),f.x),f.y);}
-        float trackE2(float s,float l){if(s<0.0||s>2400.0||abs(l)>15.8)return 0.0;float block=floor(s/1024.0);float row=mod(s,1024.0);vec2 uv=vec2((block*128.0+(l+16.0)*4.0+0.5)/384.0,(row+0.5)/1024.0);return texture2D(rastroEtapa2,uv).r;}
+        float trackE2(float s,float l){if(s<0.0||s>=8192.0||abs(l)>15.8)return 0.0;float block=floor(s/1024.0);float row=mod(s,1024.0);vec2 uv=vec2((block*128.0+(l+16.0)*4.0+0.5)/1024.0,(row+0.5)/1024.0);return texture2D(rastroEtapa2,uv).r;}
       `).replace('#include <color_fragment>',`#include <color_fragment>
         vec3 dxE2=dFdx(vWorldEtapa2),dyE2=dFdy(vWorldEtapa2);
         vec3 nE2=normalize(cross(dxE2,dyE2));

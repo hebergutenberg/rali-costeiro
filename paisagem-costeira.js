@@ -1,5 +1,5 @@
 /* Costa original em metros: estrada molhada, encosta com folhagem e mar aberto. */
-function criarPaisagemCosteiraEtapa13(THREE,scene,point,comprimento,seed,marcarArvore,recursos){
+function criarPaisagemCosteiraEtapa13(THREE,scene,point,comprimento,seed,marcarArvore,recursos,clima=null){
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
   const hash=(a,b=0,c=0)=>{let n=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263)+seed+Math.imul(c|0,1442695041))|0;n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967295;};
@@ -69,7 +69,7 @@ function criarPaisagemCosteiraEtapa13(THREE,scene,point,comprimento,seed,marcarA
 
   if(etapas.etapa16) instalarSinalizacao(THREE,scene,comprimento,point,altura);
   // Mar com gradação de profundidade, ondulação de vértice e brilho do céu local.
-  const seaSides=[shoreline,58,76,100,132,172,220,280,355,445,550,680,820,980],seaPos=[],seaUv=[],seaRoad=[],seaSurface=[],seaAo=[],seaColor=[],seaIndex=[],seaStep=8,seaRows=Math.ceil((comprimento+400)/seaStep),seaTint=new THREE.Color(),shallowSea=new THREE.Color(0x4ebeb3),deepSea=new THREE.Color(0x095179);
+  const seaSides=[shoreline,58,76,100,132,172,220,280,355,445,550,680,820,980],seaPos=[],seaUv=[],seaRoad=[],seaSurface=[],seaAo=[],seaColor=[],seaIndex=[],seaStep=8,seaRows=Math.ceil((comprimento+400)/seaStep),seaTint=new THREE.Color(),shallowSea=new THREE.Color(clima?.waterShallow??0x4ebeb3),deepSea=new THREE.Color(clima?.waterDeep??0x095179);
   for(let r=0;r<=seaRows;r++){const s=-200+r*seaStep;for(const l of seaSides){const p=point(s,l,altura(s,l));seaPos.push(p.x,p.y,p.z);seaUv.push(s/36,l/48);seaRoad.push(s+1,l);seaSurface.push(2);seaAo.push(0);seaTint.copy(shallowSea).lerp(deepSea,smooth(58,220,l));const variation=(hash(Math.floor(s/12),Math.floor(l/14),37)-.5)*.08;seaColor.push(seaTint.r*(1+variation),seaTint.g*(1+variation),seaTint.b*(1+variation));}}
   for(let r=0;r<seaRows;r++)for(let j=0;j<seaSides.length-1;j++){const a=r*seaSides.length+j,b=a+seaSides.length,c=a+1,d=b+1;seaIndex.push(a,c,b,b,c,d);}
   const waterGeo=attrGeometry(seaPos,seaUv,seaRoad,seaSurface,seaAo,seaIndex,seaColor),waterMat=new THREE.MeshPhysicalMaterial({name:'mar azul turquesa com reflexo do céu',color:0xffffff,vertexColors:true,roughness:.39,metalness:.025,clearcoat:.30,clearcoatRoughness:.31,side:THREE.DoubleSide});waterMat.userData.surfaceType=2;
@@ -147,7 +147,7 @@ function criarPaisagemCosteiraEtapa13(THREE,scene,point,comprimento,seed,marcarA
     const rows=Math.ceil((comprimento+2500)/9),cols=38;
     const p=[],colors=[],idx=[],sign=Math.sign(side);
     const low=new THREE.Color(shade),high=new THREE.Color(sunlit);
-    const haze=new THREE.Color(0x437796),color=new THREE.Color();
+    const haze=new THREE.Color(clima?.fogTint??0x437796),color=new THREE.Color();
     for(let r=0;r<=rows;r++){
       const s=r*9-1250;
       for(let j=0;j<=cols;j++){

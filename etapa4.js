@@ -1,10 +1,10 @@
 /* Etapa 4: oclusão de ambiente estática, de contato e em espaço de tela. */
 function criarEtapa4(THREE,renderer,scene,camera,comCeu=false,comAO=true,volume=null,motion=null,grade=null){
-  const largura=1536,altura=1024,dados=new Uint8Array(largura*altura),carros=[0,1,2,3].map(()=>new THREE.Vector4(-100,0,3.0,1.8));
+  const largura=4096,altura=1024,dados=new Uint8Array(largura*altura),carros=[0,1,2,3].map(()=>new THREE.Vector4(-100,0,3.0,1.8));
   const mapa=new THREE.DataTexture(dados,largura,altura,THREE.RedFormat,THREE.UnsignedByteType);mapa.minFilter=THREE.LinearFilter;mapa.magFilter=THREE.LinearFilter;mapa.generateMipmaps=false;mapa.unpackAlignment=1;
   const ambientePass={value:0}, uniforms={mapa:{value:mapa},carros:{value:carros}};
   const config={raioMetros:2.0};
-  function marcarArvore(s,l){for(let row=Math.max(0,Math.floor(s-4));row<=Math.min(2400,Math.ceil(s+4));row++)for(let j=Math.max(0,Math.floor((l-4+128)*2));j<=Math.min(511,Math.ceil((l+4+128)*2));j++){const d=Math.hypot((row-s)/3.2,(j/2-128-l)/3.2);if(d>=1)continue;const v=Math.round(180*(1-d)*(1-d)),idx=(row%1024)*largura+Math.floor(row/1024)*512+j;dados[idx]=Math.max(dados[idx],v);}}
+  function marcarArvore(s,l){for(let row=Math.max(0,Math.floor(s-4));row<=Math.min(8191,Math.ceil(s+4));row++)for(let j=Math.max(0,Math.floor((l-4+128)*2));j<=Math.min(511,Math.ceil((l+4+128)*2));j++){const d=Math.hypot((row-s)/3.2,(j/2-128-l)/3.2);if(d>=1)continue;const v=Math.round(180*(1-d)*(1-d)),idx=(row%1024)*largura+Math.floor(row/1024)*512+j;dados[idx]=Math.max(dados[idx],v);}}
   function finalizarArvores(){mapa.needsUpdate=true;}
   function atualizarCarros(lista){lista.forEach((c,i)=>carros[i].set(c.s,c.side,3.0,1.8));}
   function aplicar(material){if(!material||material.userData.etapa4)return;material.userData.etapa4=true;const prior=material.onBeforeCompile,key=material.customProgramCacheKey();
@@ -17,7 +17,7 @@ function criarEtapa4(THREE,renderer,scene,camera,comCeu=false,comAO=true,volume=
         uniform vec4 carrosE4[4];
         varying float vAoE4;
         varying vec2 vRoadE4;
-        float raizE4(float s,float l){if(s<0.0||s>2400.0||abs(l)>127.0)return 0.0;vec2 uv=vec2((floor(s/1024.0)*512.0+(l+128.0)*2.0+0.5)/1536.0,(mod(s,1024.0)+0.5)/1024.0);return texture2D(raizesE4,uv).r;}
+        float raizE4(float s,float l){if(s<0.0||s>=8192.0||abs(l)>127.0)return 0.0;vec2 uv=vec2((floor(s/1024.0)*512.0+(l+128.0)*2.0+0.5)/4096.0,(mod(s,1024.0)+0.5)/1024.0);return texture2D(raizesE4,uv).r;}
       `).replace('#include <color_fragment>',`#include <color_fragment>\nvec3 baseAmbienteE4=diffuseColor.rgb;`)
         .replace('#include <envmap_fragment>',`
         float occE4=clamp(vAoE4,0.0,0.8);

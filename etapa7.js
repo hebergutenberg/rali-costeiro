@@ -93,7 +93,7 @@ function criarEtapa7(THREE, renderer, scene, camera, nivel, costeiro=false, pist
             baseChuva=mix(baseChuva,diffuseColor.rgb*vec3(.44,.51,.61),.38);
             float brilho=max(max(mirrorE7.r,mirrorE7.g),mirrorE7.b);
             mirrorE7/=1.+.48*brilho;
-            float peso=(.17+.61*poco)*(.58+.42*fresnelE7)*longe*validoE7;
+            float peso=(.14+.52*poco)*(.58+.42*fresnelE7)*longe*validoE7;
             baseChuva+=vec3(.018,.025,.038)*(1.+tremor.x*.6);
             peso*=.07+.93*umidade;
             baseChuva=mix(vec3(.19,.175,.145)*(.82+.35*filme.z+.13*tremor.y),baseChuva,.42+.58*umidade);
@@ -110,39 +110,64 @@ function criarEtapa7(THREE, renderer, scene, camera, nivel, costeiro=false, pist
     material.customProgramCacheKey=()=>key+'|etapa7-'+terreno+'-'+pistaMolhada;
     material.needsUpdate=true;
   }
+  const _size=new THREE.Vector2(),_forward=new THREE.Vector3();
+  let qualityScale=costeiro?0.6:1,skipFrames=costeiro&&!pistaMolhada?2:1,enabled=true;
+  let cachedHidden=null,cachedChildCount=-1,cachedMaterialCount=-1;
+  function invalidateCache(){cachedHidden=null;cachedChildCount=-1;cachedMaterialCount=-1;}
+  function setQuality(opts={}){
+    if(typeof opts.scale==='number')qualityScale=Math.max(0.25,Math.min(1,opts.scale));
+    if(typeof opts.skipFrames==='number')skipFrames=Math.max(1,Math.floor(opts.skipFrames));
+    if(typeof opts.enabled==='boolean')enabled=opts.enabled;
+    resize();
+    if(!enabled)active.value=0;
+  }
   function resize() {
-    const size=renderer.getDrawingBufferSize(new THREE.Vector2());
-    const escala=costeiro ? 0.6 : 1;
-    target.setSize(Math.max(1,Math.ceil(size.x*escala)),Math.max(1,Math.ceil(size.y*escala)));
+    renderer.getDrawingBufferSize(_size);
+    target.setSize(Math.max(1,Math.ceil(_size.x*qualityScale)),Math.max(1,Math.ceil(_size.y*qualityScale)));
     resolution.value.set(target.width,target.height);
   }
   let renderCount=0;
   function render(s) {
-    if (costeiro && !pistaMolhada && (++renderCount%2===0)) return;
+    if(!enabled){active.value=0;return;}
+    if(skipFrames>1&&(++renderCount%skipFrames!==1))return;
     active.value = 0;
     if (!costeiro && (s<650 || s>1160 || camera.position.y<=nivel+.05)) return;
     espelho.copy(camera);
     const n=plano.normal;
     espelho.position.copy(camera.position).addScaledVector(n,-2*(plano.distanceToPoint(camera.position)+.02));
-    const forward=camera.getWorldDirection(new THREE.Vector3()).reflect(n);
+    camera.getWorldDirection(_forward).reflect(n);
     espelho.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(n).negate();
-    espelho.lookAt(forward.add(espelho.position));espelho.updateMatrixWorld(true);
+    espelho.lookAt(_forward.add(espelho.position));espelho.updateMatrixWorld(true);
     matrizReflexo.value.multiplyMatrices(espelho.projectionMatrix,espelho.matrixWorldInverse).premultiply(matrizBias);
     const oldPlanes=renderer.clippingPlanes,oldLocal=renderer.localClippingEnabled;
     renderer.clippingPlanes=[plano];renderer.localClippingEnabled=true;
-    const hidden=[];
-    if(surfaceMaterials.size)scene.traverse(o=>{
-      if(!o.isMesh)return;
-      const materials=Array.isArray(o.material)?o.material:[o.material];
-      if(materials.some(material=>surfaceMaterials.has(material)) ||
-         (pistaMolhada && (o.name.startsWith('linha-amarela-') || o.name.startsWith('faixa-lateral-') || o.name==='sombra-de-contato-do-carro' || o.name==='mar-costeiro-azul'))){
-        hidden.push([o,o.visible]);o.visible=false;
+    if(surfaceMaterials.size && (!cachedHidden || cachedChildCount!==scene.children.length || cachedMaterialCount!==surfaceMaterials.size)){
+      cachedHidden=[];
+      scene.traverse(o=>{
+        if(!o.isMesh)return;
+        const materials=Array.isArray(o.material)?o.material:[o.material];
+        if(materials.some(material=>surfaceMaterials.has(material)) ||
+           (pistaMolhada && (o.name.startsWith('linha-amarela-') || o.name.startsWith('faixa-lateral-') || o.name==='sombra-de-contato-do-carro' || o.name==='mar-costeiro-azul'))){
+          cachedHidden.push(o);
+        }
+      });
+      cachedChildCount=scene.children.length;
+      cachedMaterialCount=surfaceMaterials.size;
+    }
+    const prevVis=[];
+    if(cachedHidden){
+      for(let k=0;k<cachedHidden.length;k++){
+        const o=cachedHidden[k];
+        prevVis[k]=o.visible;
+        o.visible=false;
       }
-    });
+    }
     try {renderer.setRenderTarget(target);renderer.render(scene,espelho);}
     finally {
       renderer.setRenderTarget(null);
-      for(const [o,visible] of hidden)o.visible=visible;
+      if(cachedHidden){
+        for(let k=0;k<cachedHidden.length;k++)cachedHidden[k].visible=prevVis[k];
+      }
       renderer.clippingPlanes=oldPlanes;renderer.localClippingEnabled=oldLocal;
     }
     active.value=1;
@@ -153,6 +178,6 @@ function criarEtapa7(THREE, renderer, scene, camera, nivel, costeiro=false, pist
     if(plano.normal.y<0)plano.negate();
     plano.constant-=.02;
   }
-  return {aplicar,resize,render,setLevel,alinhar};
+  return {aplicar,resize,render,setLevel,alinhar,setQuality,invalidateCache};
 }
 
