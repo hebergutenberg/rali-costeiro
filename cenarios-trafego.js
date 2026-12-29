@@ -1,5 +1,20 @@
-/* Cenários únicos por bioma (Torii/Sakura, palmeiras, porto/faróis, tempestade/chuva, serra) + tráfego contrário + barricadas. */
-function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, seed, pistaId, audio) {
+/* Cenários únicos por bioma (Torii/Sakura, palmeiras, porto/faróis, tempestade/chuva, serra) + tráfego contrário AAA + barricadas. */
+function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, seed, pistaId, audio, opts = {}) {
+  const { materiaisRali = null, sombraMaterial = null, prepararMaterial = null } = opts || {};
+
+  function aplicarLuzCena(obj, surfaceType = 4) {
+    if (!prepararMaterial || !obj) return;
+    const vistos = new Set();
+    obj.traverse(no => {
+      if (!no.isMesh) return;
+      for (const m of [].concat(no.material)) {
+        if (!m || m.userData.corDireta || m.userData.semLuzCena || vistos.has(m)) continue;
+        vistos.add(m);
+        prepararMaterial(m, m.userData.surfaceType === undefined ? surfaceType : m.userData.surfaceType);
+      }
+    });
+  }
+
   // Sprite circular suave para pétalas e gotas (sem quadrados duros)
   function softDotTex(colorHex, streak=false) {
     const c = document.createElement('canvas');
@@ -233,46 +248,381 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
     barricades.push({ group: g, lamp, s, side, hit: false });
   }
 
-  // --- 3. TRÁFEGO NO SENTIDO CONTRÁRIO (estilo Sora Drift) ---
-  const trafficColors = [0xf2f4f5, 0x265d9c, 0x3b8c57, 0xe8a825, 0x5c6470, 0xb8382c, 0x3293a8, 0xd8d0be];
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x162432, roughness: 0.12, metalness: 0.6 });
-  const headlightMat = new THREE.MeshBasicMaterial({ color: 0xfff6d2 });
-  const taillightMat = new THREE.MeshBasicMaterial({ color: 0xff2b1e });
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x181b1f, roughness: 0.9 });
+  // --- 3. TRÁFEGO NO SENTIDO CONTRÁRIO AAA (3 silhuetas 3D esculpidas + HDR + sombra + faróis volumétricos) ---
+  const trafficPalette = [
+    0xdce2e8, // prata pérola
+    0x316296, // azul oceano metálico
+    0x2f7c58, // verde floresta
+    0xd89f38, // ocre clássico
+    0x4a535f, // grafite urbano
+    0x9f2e2b, // vinho bordô
+    0x2b8599, // azul petróleo
+    0xe6dfd0  // creme japonês
+  ];
+  const sedanTints = [0xc2d8ec, 0xede3d2, 0xb8dec6, 0xc9d0da, 0xe8b8c0, 0xf0d6a2];
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x0f1d29,
+    roughness: 0.06,
+    metalness: 0.55,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05
+  });
+  glassMat.userData.surfaceType = 5;
+  const trimDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e232a, roughness: 0.62, metalness: 0.25 });
+  trimDarkMat.userData.surfaceType = 6;
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd9e1e8, roughness: 0.2, metalness: 0.88 });
+  chromeMat.userData.surfaceType = 2;
+  const roofCreamMat = new THREE.MeshPhysicalMaterial({ color: 0xf1ece2, roughness: 0.24, metalness: 0.06, clearcoat: 0.85, clearcoatRoughness: 0.14 });
+  roofCreamMat.userData.surfaceType = 4;
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.92, metalness: 0.04 });
+  tireMat.userData.surfaceType = 6;
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xc8d2db, roughness: 0.22, metalness: 0.85 });
+  rimMat.userData.surfaceType = 2;
+
+  const headlightLensMat = new THREE.MeshBasicMaterial({ color: 0xfff7dc, toneMapped: false });
+  headlightLensMat.userData.corDireta = true;
+  const taillightLensMat = new THREE.MeshBasicMaterial({ color: 0xff281c, toneMapped: false });
+  taillightLensMat.userData.corDireta = true;
+
+  // Textura radial quente para halos e feixes de farol
+  const haloCanvas = document.createElement('canvas');
+  haloCanvas.width = haloCanvas.height = 128;
+  const haloCtx = haloCanvas.getContext('2d');
+  const hg = haloCtx.createRadialGradient(64, 64, 2, 64, 64, 62);
+  hg.addColorStop(0, 'rgba(255,252,232,0.95)');
+  hg.addColorStop(0.28, 'rgba(255,232,168,0.52)');
+  hg.addColorStop(0.62, 'rgba(255,212,128,0.12)');
+  hg.addColorStop(1, 'rgba(255,200,110,0)');
+  haloCtx.fillStyle = hg;
+  haloCtx.fillRect(0, 0, 128, 128);
+  const haloTex = new THREE.CanvasTexture(haloCanvas);
+  haloTex.encoding = THREE.sRGBEncoding;
+
+  const haloSpriteMat = new THREE.SpriteMaterial({
+    map: haloTex,
+    color: 0xffe9b5,
+    transparent: true,
+    opacity: 0.72,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false
+  });
+  haloSpriteMat.userData.corDireta = true;
+
+  const beamPoolGeo = new THREE.PlaneGeometry(3.2, 7.6);
+  const beamPoolMat = new THREE.MeshBasicMaterial({
+    map: haloTex,
+    color: 0xffe5a3,
+    transparent: true,
+    opacity: pistaId === 'falésias-do-norte' ? 0.48 : pistaId === 'rota-panoramica' ? 0.36 : 0.2,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false
+  });
+  beamPoolMat.userData.corDireta = true;
+
+  let shadowMatLocal = sombraMaterial;
+  if (!shadowMatLocal) {
+    const sc = document.createElement('canvas'); sc.width = 128; sc.height = 192;
+    const sctx = sc.getContext('2d'); sctx.scale(1, 1.5);
+    const sg = sctx.createRadialGradient(64, 64, 22, 64, 64, 63);
+    sg.addColorStop(0, 'rgba(3,6,10,0.92)'); sg.addColorStop(0.45, 'rgba(4,9,14,0.62)'); sg.addColorStop(1, 'rgba(4,10,14,0)');
+    sctx.fillStyle = sg; sctx.fillRect(0, 0, 128, 192);
+    const st = new THREE.CanvasTexture(sc); st.encoding = THREE.sRGBEncoding;
+    shadowMatLocal = new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    shadowMatLocal.userData.corDireta = true;
+  }
+  const shadowPlaneGeo = new THREE.PlaneGeometry(3.35, 4.55);
+
+  function anexarSombraContato(g, sx = 1, sz = 1) {
+    const sh = new THREE.Mesh(shadowPlaneGeo, shadowMatLocal);
+    sh.name = 'sombra-contato-trafego';
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.set(0, 0.02, 0);
+    sh.scale.set(sx, sz, 1);
+    sh.renderOrder = 1;
+    g.add(sh);
+  }
+
+  function adicionarFaroisVolumetricos(g, y, zFront, halfW) {
+    for (const side of [-1, 1]) {
+      const halo = new THREE.Sprite(haloSpriteMat);
+      halo.position.set(side * halfW, y, zFront + 0.08);
+      halo.scale.set(1.05, 0.72, 1);
+      g.add(halo);
+    }
+    // Luz suave projetada no asfalto molhado à frente do carro (+Z), zero bordas poligonais!
+    const pool = new THREE.Mesh(beamPoolGeo, beamPoolMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(0, 0.045, zFront + 3.4);
+    pool.renderOrder = 2;
+    g.add(pool);
+  }
+
+  function criarRodaSculpted(radius, width) {
+    const wg = new THREE.Group();
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 16), tireMat);
+    tire.rotation.z = Math.PI / 2;
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width + 0.024, 12), rimMat);
+    rim.rotation.z = Math.PI / 2;
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.2, radius * 0.2, width + 0.04, 8), trimDarkMat);
+    hub.rotation.z = Math.PI / 2;
+    wg.add(tire, rim, hub);
+    return wg;
+  }
+
+  function makeKeiVan(g, bodyColor) {
+    const bodyMat = new THREE.MeshPhysicalMaterial({ color: bodyColor, roughness: 0.22, metalness: 0.22, clearcoat: 0.88, clearcoatRoughness: 0.12 });
+    bodyMat.userData.surfaceType = 4;
+
+    // Perfil lateral 2D (+X = frente, +Y = altura) extrudado e girado -90° em Y => frente em +Z
+    const s = new THREE.Shape();
+    s.moveTo(-1.92, 0.36);
+    s.lineTo(1.88, 0.36);
+    s.quadraticCurveTo(2.04, 0.36, 2.04, 0.56);
+    s.lineTo(2.02, 0.96);
+    s.quadraticCurveTo(1.98, 1.12, 1.78, 1.18);
+    s.lineTo(1.42, 1.74); // para-brisa inclinado
+    s.quadraticCurveTo(1.28, 1.88, 1.0, 1.88);
+    s.lineTo(-1.66, 1.88);
+    s.quadraticCurveTo(-1.94, 1.88, -1.96, 1.56);
+    s.lineTo(-1.96, 0.52);
+    s.quadraticCurveTo(-1.96, 0.36, -1.92, 0.36);
+
+    const width = 1.62;
+    const bodyGeo = new THREE.ExtrudeGeometry(s, {
+      depth: width,
+      bevelEnabled: true,
+      bevelThickness: 0.13,
+      bevelSize: 0.1,
+      bevelSegments: 3
+    });
+    bodyGeo.translate(0, 0, -width / 2);
+    bodyGeo.rotateY(-Math.PI / 2); // +X -> +Z (frente!)
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    g.add(body);
+
+    // Teto estilo camper dois tons (creme)
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.22, 3.02), roofCreamMat);
+    roof.position.set(0, 1.9, -0.22);
+    g.add(roof);
+
+    // Bagageiro metálico no teto
+    const rackL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 2.1), chromeMat); rackL.position.set(-0.68, 2.06, -0.25);
+    const rackR = rackL.clone(); rackR.position.x = 0.68;
+    g.add(rackL, rackR);
+    for (const rz of [-1.2, -0.55, 0.1, 0.72]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.04, 0.05), chromeMat);
+      bar.position.set(0, 2.09, rz);
+      g.add(bar);
+    }
+
+    // Para-brisa dianteiro inclinado reflexivo (+Z)
+    const ws = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.62, 0.08), glassMat);
+    ws.position.set(0, 1.5, 1.68);
+    ws.rotation.x = -0.56;
+    g.add(ws);
+
+    // Janela traseira e janelas laterais embutidas
+    const rw = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.56, 0.08), glassMat);
+    rw.position.set(0, 1.48, -2.04);
+    g.add(rw);
+    for (const sx of [-0.94, 0.94]) {
+      const sw1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 1.15), glassMat); sw1.position.set(sx, 1.52, 0.55);
+      const sw2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 1.32), glassMat); sw2.position.set(sx, 1.52, -0.95);
+      g.add(sw1, sw2);
+      // Retrovisor lateral
+      const mir = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.14), trimDarkMat);
+      mir.position.set(sx * 1.12, 1.24, 1.38);
+      g.add(mir);
+    }
+
+    // Grade frontal + para-choques dianteiro/traseiro
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.24, 0.1), trimDarkMat);
+    grille.position.set(0, 0.72, 2.13);
+    const bFront = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.24, 0.24), trimDarkMat);
+    bFront.position.set(0, 0.42, 2.08);
+    const bRear = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.22, 0.22), trimDarkMat);
+    bRear.position.set(0, 0.42, -2.02);
+    g.add(grille, bFront, bRear);
+
+    // Faróis redondos com aro cromado (+Z)
+    for (const sx of [-0.66, 0.66]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.025, 8, 18), chromeMat);
+      ring.position.set(sx, 0.82, 2.13);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.14, 16), headlightLensMat);
+      lens.position.set(sx, 0.82, 2.14);
+      g.add(ring, lens);
+
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), taillightLensMat);
+      tl.position.set(sx, 0.76, -2.05);
+      g.add(tl);
+    }
+
+    adicionarFaroisVolumetricos(g, 0.82, 2.14, 0.66);
+    anexarSombraContato(g, 0.96, 1.02);
+
+    const wheels = [];
+    for (const wx of [-0.88, 0.88]) for (const wz of [-1.22, 1.24]) {
+      const w = criarRodaSculpted(0.35, 0.24);
+      w.position.set(wx, 0.35, wz);
+      g.add(w);
+      wheels.push(w);
+    }
+    return { wheels, wheelRadius: 0.35, isGlb: false };
+  }
+
+  function makePickupSUV(g, bodyColor) {
+    const bodyMat = new THREE.MeshPhysicalMaterial({ color: bodyColor, roughness: 0.24, metalness: 0.32, clearcoat: 0.88, clearcoatRoughness: 0.12 });
+    bodyMat.userData.surfaceType = 4;
+
+    // Perfil lateral 2D (+X = frente, +Y = altura) extrudado e girado -90° em Y => frente em +Z
+    const s = new THREE.Shape();
+    s.moveTo(-2.12, 0.42);
+    s.lineTo(1.98, 0.42);
+    s.quadraticCurveTo(2.14, 0.42, 2.14, 0.62);
+    s.lineTo(2.08, 0.98);
+    s.quadraticCurveTo(1.98, 1.12, 1.72, 1.14);
+    s.lineTo(0.95, 1.18); // capô longo
+    s.lineTo(0.35, 1.78); // para-brisa aerodinâmico
+    s.quadraticCurveTo(0.2, 1.88, -0.05, 1.88);
+    s.lineTo(-0.78, 1.88);
+    s.quadraticCurveTo(-0.98, 1.86, -1.04, 1.62);
+    s.lineTo(-1.12, 1.16); // caçamba traseira
+    s.lineTo(-2.1, 1.16);
+    s.quadraticCurveTo(-2.18, 1.12, -2.18, 0.94);
+    s.lineTo(-2.16, 0.56);
+    s.quadraticCurveTo(-2.16, 0.42, -2.12, 0.42);
+
+    const width = 1.68;
+    const bodyGeo = new THREE.ExtrudeGeometry(s, {
+      depth: width,
+      bevelEnabled: true,
+      bevelThickness: 0.12,
+      bevelSize: 0.09,
+      bevelSegments: 3
+    });
+    bodyGeo.translate(0, 0, -width / 2);
+    bodyGeo.rotateY(-Math.PI / 2); // +X -> +Z (frente!)
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    g.add(body);
+
+    // Forro escuro da caçamba
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 1.05), trimDarkMat);
+    bed.position.set(0, 1.24, -1.62);
+    g.add(bed);
+
+    // Santo-antônio (roll-bar) cromado na caçamba
+    for (const sx of [-0.66, 0.66]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.68, 8), chromeMat);
+      post.position.set(sx, 1.54, -1.16);
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.85, 8), chromeMat);
+      strut.position.set(sx, 1.48, -1.52);
+      strut.rotation.x = 0.82;
+      g.add(post, strut);
+    }
+    const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.38, 8), chromeMat);
+    topBar.rotation.z = Math.PI / 2;
+    topBar.position.set(0, 1.86, -1.16);
+    g.add(topBar);
+
+    // Para-brisa e janelas laterais
+    const ws = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.72, 0.08), glassMat);
+    ws.position.set(0, 1.52, 0.68);
+    ws.rotation.x = -0.78;
+    const rw = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.52, 0.08), glassMat);
+    rw.position.set(0, 1.54, -1.04);
+    g.add(ws, rw);
+    for (const sx of [-0.95, 0.95]) {
+      const sw = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 1.18), glassMat);
+      sw.position.set(sx, 1.52, -0.18);
+      const mir = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.14), trimDarkMat);
+      mir.position.set(sx * 1.13, 1.24, 0.52);
+      g.add(sw, mir);
+    }
+
+    // Grade com frisos cromados + para-choques robustos
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.28, 0.1), trimDarkMat);
+    grille.position.set(0, 0.84, 2.2);
+    const barC = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.05, 0.12), chromeMat);
+    barC.position.set(0, 0.84, 2.21);
+    const bFront = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.26, 0.28), trimDarkMat);
+    bFront.position.set(0, 0.48, 2.15);
+    const bRear = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.24, 0.24), trimDarkMat);
+    bRear.position.set(0, 0.48, -2.18);
+    g.add(grille, barC, bFront, bRear);
+
+    // Faróis duplos retangulares + lanternas traseiras
+    for (const sx of [-0.7, 0.7]) {
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 0.08), headlightLensMat);
+      lens.position.set(sx, 0.86, 2.2);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.28, 0.08), taillightLensMat);
+      tl.position.set(sx * 1.05, 0.84, -2.23);
+      g.add(lens, tl);
+    }
+
+    adicionarFaroisVolumetricos(g, 0.86, 2.22, 0.7);
+    anexarSombraContato(g, 1.02, 1.08);
+
+    const wheels = [];
+    for (const wx of [-0.94, 0.94]) for (const wz of [-1.42, 1.38]) {
+      const w = criarRodaSculpted(0.41, 0.28);
+      w.position.set(wx, 0.41, wz);
+      g.add(w);
+      wheels.push(w);
+    }
+    return { wheels, wheelRadius: 0.41, isGlb: false };
+  }
+
+  function makeCivilianSedanGLB(g, i) {
+    const tint = sedanTints[i % sedanTints.length];
+    const glb = criarCarroRaliModelo(THREE, tint, false, materiaisRali, (mat, nome) => {
+      if (nome.includes('paint')) {
+        mat.color.setHex(tint);
+        mat.clearcoat = 0.95;
+        mat.clearcoatRoughness = 0.08;
+        mat.roughness = 0.22;
+        mat.metalness = 0.22;
+        mat.envMapIntensity = 1.05;
+      }
+      if (nome.includes('light_front')) {
+        mat.emissive.setHex(0xfff1c9);
+        mat.emissiveIntensity = 1.3;
+      }
+    });
+    // Orientação: GLB original tem frente em -Z; rotacionar 180° coloca a frente em +Z!
+    glb.rotation.y = Math.PI;
+    g.add(glb);
+
+    adicionarFaroisVolumetricos(g, 0.62, 1.98, 0.66);
+    anexarSombraContato(g, 1.0, 0.98);
+    return {
+      wheels: glb.userData.rodas || [],
+      wheelRadius: glb.userData.tamanhoRoda || 0.35,
+      isGlb: true
+    };
+  }
 
   function makeTrafficCar(i) {
-    const isVan = i % 3 === 0;
     const g = new THREE.Group();
     g.name = `trafego-${i}`;
-    const bodyMat = new THREE.MeshPhysicalMaterial({ color: trafficColors[i % trafficColors.length], roughness: 0.35, metalness: 0.2, clearcoat: 0.6 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.05, isVan ? 1.25 : 0.72, isVan ? 4.8 : 4.2), bodyMat);
-    body.position.y = isVan ? 0.95 : 0.66;
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(isVan ? 1.98 : 1.78, isVan ? 0.72 : 0.56, isVan ? 3.8 : 2.1), isVan ? bodyMat : glassMat);
-    cabin.position.set(0, isVan ? 1.72 : 1.24, isVan ? -0.15 : -0.1);
-    if (isVan) {
-      const ws = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.52, 0.08), glassMat);
-      ws.position.set(0, 1.68, 1.76);
-      const rw = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.44, 0.08), glassMat);
-      rw.position.set(0, 1.68, -2.06);
-      const swL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.46, 2.7), glassMat);
-      swL.position.set(-1.0, 1.68, 0.0);
-      const swR = swL.clone(); swR.position.x = 1.0;
-      g.add(ws, rw, swL, swR);
+    g.rotation.order = 'YXZ';
+    let info;
+    if (i % 3 === 1 && typeof criarCarroRaliModelo === 'function' && materiaisRali) {
+      info = makeCivilianSedanGLB(g, i);
+    } else if (i % 3 === 0) {
+      info = makeKeiVan(g, trafficPalette[i % trafficPalette.length]);
+    } else {
+      info = makePickupSUV(g, trafficPalette[(i + 2) % trafficPalette.length]);
     }
-    const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.08), headlightMat); hlL.position.set(-0.66, 0.72, 2.12);
-    const hlR = hlL.clone(); hlR.position.x = 0.66;
-    const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.08), taillightMat); tlL.position.set(-0.66, 0.72, -2.12);
-    const tlR = tlL.clone(); tlR.position.x = 0.66;
-    g.add(body, cabin, hlL, hlR, tlL, tlR);
-    for (const wx of [-0.98, 0.98]) for (const wz of [-1.35, 1.35]) {
-      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.26, 8), wheelMat);
-      w.rotation.z = Math.PI / 2;
-      w.position.set(wx, 0.36, wz);
-      g.add(w);
-    }
+    aplicarLuzCena(g, 4);
     scene.add(g);
     return {
       group: g,
+      wheels: info.wheels,
+      wheelRadius: info.wheelRadius,
+      isGlb: info.isGlb,
       s: 190 + i * 58,
       side: -3.2 + (i % 2) * 0.35,
       speed: 17 + (i % 4) * 1.9,
@@ -337,7 +687,7 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
     for (const b of barricades) b.group.visible = showHazards;
     if (!showHazards || state.finished || state.waiting || state.countdown > 0) return;
 
-    // Barricadas: colisão real
+    // Barricadas: colisão real com o jogador
     for (const b of barricades) {
       if (b.hit) continue;
       if (Math.abs(state.s - b.s) < 2.5 && Math.abs(state.side - b.side) < 2.0) {
@@ -348,7 +698,7 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
       }
     }
 
-    // Tráfego no sentido contrário
+    // Tráfego no sentido contrário: posição, inclinação (pitch), rodas giratórias e colisão
     for (const tc of traffic) {
       if (tc.hitCooldown > 0) tc.hitCooldown -= dt;
       tc.s -= tc.speed * dt;
@@ -359,8 +709,20 @@ function criarCenarioETrafego(THREE, scene, point, alturaAsfalto, comprimento, s
       }
       const p = point(tc.s, tc.side, alturaAsfalto(tc.s, tc.side));
       const back = point(tc.s - 1, tc.side, alturaAsfalto(tc.s - 1, tc.side));
+      const dx = back.x - p.x, dz = back.z - p.z;
+      const yaw = Math.atan2(dx, dz);
+      const pitch = -Math.atan2(back.y - p.y, Math.hypot(dx, dz));
       tc.group.position.copy(p);
-      tc.group.rotation.y = Math.atan2(back.x - p.x, back.z - p.z);
+      tc.group.rotation.order = 'YXZ';
+      tc.group.rotation.set(pitch, yaw, 0);
+
+      // Rodas girando proporcionalmente à velocidade real
+      if (tc.wheels && tc.wheels.length) {
+        const spinDelta = (tc.speed * dt) / (tc.wheelRadius || 0.36);
+        for (const w of tc.wheels) {
+          w.rotation.x += tc.isGlb ? -spinDelta : spinDelta;
+        }
+      }
 
       const ds = Math.abs(state.s - tc.s);
       const dl = Math.abs(state.side - tc.side);

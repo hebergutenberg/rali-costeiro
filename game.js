@@ -398,7 +398,16 @@ function formatTime(ms) {
   }
 
   const cenarioTrafego = etapas.etapa13 && typeof criarCenarioETrafego === 'function'
-    ? criarCenarioETrafego(THREE, scene, point, alturaAsfalto, L, seed, pistaId, audio)
+    ? criarCenarioETrafego(THREE, scene, point, alturaAsfalto, L, seed, pistaId, audio, {
+        materiaisRali,
+        sombraMaterial,
+        prepararMaterial: (material, surfaceType = 4) => {
+          if (!material || material.userData.corDireta || material.userData.semLuzCena) return;
+          if (reflexo && !material.userData.etapa3) reflexo.apply(material, material.userData.surfaceType === undefined ? surfaceType : material.userData.surfaceType);
+          if (ceu) ceu.aplicar(material);
+          if (oclusao && etapas.etapa04) oclusao.aplicar(material);
+        }
+      })
     : null;
   const windshieldEl = document.querySelector('#windshield-fx');
   const sectorKey = `rali-sectors-${pistaId}`;
@@ -811,11 +820,13 @@ function formatTime(ms) {
         showSector(sectorNow, state.raceTimeMs);
       }
 
-      // IA competitiva dos rivais: mantém linha real (não foge do jogador!) e segue após L
+      // IA competitiva dos rivais: mantém linha real, desvia de obstáculos/tráfego e respeita colisão física
       if (!state.online) {
+        const hazardsActive = cenarioTrafego && cenarioTrafego.isTrafficEnabled();
         for (let i = 0; i < rivals.length; i++) {
           const r = rivals[i];
           if (!r.active) continue;
+          r.hitCooldown = Math.max(0, (r.hitCooldown || 0) - dt);
           const curveAhead = curvatureAt(r.s + 30);
           const turnSlow = Math.min(3.8, Math.abs(curveAhead) * 0.9);
           const gap = r.s - state.s;
@@ -823,21 +834,77 @@ function formatTime(ms) {
           const straightBoost = Math.abs(curveAhead) < 0.8 && gap < 10 && r.s < L;
           r.nitroActive = straightBoost && (Math.sin(now * 0.0008 + i * 2) > 0.25);
           const finishSlow = r.s >= L ? Math.max(0.42, 1 - (r.s - L) / 220) : 1;
-          const targetSpeed = Math.max(12, (r.baseSpeed - turnSlow + rubber + (r.nitroActive ? 2.6 : 0)) * finishSlow);
-          r.speed += (targetSpeed - r.speed) * Math.min(1, dt * 1.6);
-          // Continua após a linha de chegada (L + 160) para não ficar parado no meio da pista!
-          r.s = Math.min(L + 160, r.s + r.speed * dt);
 
           // Linha ideal firme (só desvia se o PRÓPRIO rival estiver vindo mais rápido ATRÁS do jogador)
           let targetSide = r.baseSide + Math.sin(r.s / 115 + i * 2.1) * 1.25 - Math.max(-2.0, Math.min(2.0, curveAhead * 0.6));
           if (r.s < state.s - 2 && r.s > state.s - 18 && r.speed > state.speed + 1.0 && Math.abs(targetSide - state.side) < 2.3) {
             targetSide = state.side > 0 ? Math.max(-4.8, state.side - 3.2) : Math.min(4.8, state.side + 3.2);
           }
+
+          // Desvio proativo de tráfego contrário e barricadas à frente
+          let dodging = false;
+          let dodgeSlow = 0;
+          if (hazardsActive) {
+            let closestDist = Infinity;
+            let threat = null;
+            for (const tc of cenarioTrafego.traffic) {
+              const dist = tc.s - r.s;
+              if (dist > -3 && dist < 82 && (Math.abs(targetSide - tc.side) < 3.1 || Math.abs(r.currentSide - tc.side) < 2.9)) {
+                if (dist < closestDist) { closestDist = dist; threat = { side: tc.side, dist }; }
+              }
+            }
+            for (const b of cenarioTrafego.barricades) {
+              if (b.hit) continue;
+              const dist = b.s - r.s;
+              if (dist > -1.5 && dist < 56 && (Math.abs(targetSide - b.side) < 3.0 || Math.abs(r.currentSide - b.side) < 2.8)) {
+                if (dist < closestDist) { closestDist = dist; threat = { side: b.side, dist }; }
+              }
+            }
+            if (threat) {
+              dodging = true;
+              targetSide = threat.side >= 0
+                ? Math.max(-4.9, threat.side - 3.7)
+                : Math.min(4.9, threat.side + 3.7);
+              if (threat.dist < 22) dodgeSlow = 8.0 * (1 - Math.max(0, threat.dist) / 22);
+            }
+          }
+
+          const targetSpeed = Math.max(12, (r.baseSpeed - turnSlow - dodgeSlow + rubber + (r.nitroActive ? 2.6 : 0)) * finishSlow);
+          r.speed += (targetSpeed - r.speed) * Math.min(1, dt * 1.6);
+          // Continua após a linha de chegada (L + 160) para não ficar parado no meio da pista!
+          r.s = Math.min(L + 160, r.s + r.speed * dt);
+
           targetSide = Math.max(-5.2, Math.min(5.2, targetSide));
           const dSide = targetSide - r.currentSide;
-          r.currentSide += dSide * Math.min(1, dt * 1.85);
+          const steerRate = dodging ? 5.2 : 1.85;
+          r.currentSide += dSide * Math.min(1, dt * steerRate);
           r.steer = Math.max(-1, Math.min(1, dSide * 0.42));
           r.drift = Math.max(-0.12, Math.min(0.12, -r.steer * 0.07));
+
+          // Colisão física de segurança: rivais nunca atravessam barricadas ou tráfego contrário
+          if (hazardsActive) {
+            for (const b of cenarioTrafego.barricades) {
+              if (b.hit) continue;
+              if (Math.abs(r.s - b.s) < 2.5 && Math.abs(r.currentSide - b.side) < 2.0) {
+                b.hit = true;
+                b.group.rotation.x = 1.25;
+                b.group.rotation.z = 0.25;
+                r.speed *= 0.62;
+                if (mundoVivo && Math.abs(r.s - state.s) < 120) mundoVivo.dispararFaiscas(b.group.position, 14);
+              }
+            }
+            for (const tc of cenarioTrafego.traffic) {
+              if (Math.abs(r.s - tc.s) < 4.35 && Math.abs(r.currentSide - tc.side) < 1.98) {
+                const pushDir = r.currentSide >= tc.side ? 1 : -1;
+                r.currentSide = Math.max(-5.2, Math.min(5.2, tc.side + pushDir * 2.25));
+                if (r.hitCooldown <= 0) {
+                  r.hitCooldown = 0.9;
+                  r.speed *= 0.56;
+                  if (mundoVivo && Math.abs(r.s - state.s) < 120) mundoVivo.dispararFaiscas(tc.group.position, 16);
+                }
+              }
+            }
+          }
         }
       }
 
@@ -897,7 +964,8 @@ function formatTime(ms) {
     }
 
     const inHoodCam = !state.menu && !perto && state.cameraMode === 1;
-    player.visible = !inHoodCam;
+    const inBumperCam = !state.menu && !perto && state.cameraMode === 2;
+    player.visible = !inBumperCam;
     if (windshieldEl) windshieldEl.hidden = !inHoodCam;
     place(player, state.s, state.side, state.steer, state.driftAngle, state.roll, state.pitchOffset);
     if (mundoVivo) {
@@ -955,9 +1023,10 @@ function formatTime(ms) {
       look = point(state.s + (garage ? 0 : 9), garage ? (wide ? 2.45 : 1.55) : wide ? -2.7 : 3.65, garage ? (wide ? .79 : -1.2) : wide ? .78 : -2.55);
       if (!state.inicioCamera || camera.position.distanceTo(cp) > 50) { camera.position.copy(cp); state.inicioCamera = true; }
     } else if (state.cameraMode === 1 && !perto) {
-      // Câmera limpa de para-brisa / capô (com moldura de vidro e limpador animado na tempestade)
-      cp = point(state.s + 1.45, state.side, 1.18);
-      look = point(state.s + 32, state.side + state.steer * 1.2, 1.02);
+      // Câmera real do capô (montada no espaço local do GLB do jogador, mostrando o capô 3D real!)
+      player.updateMatrixWorld(true);
+      cp = player.localToWorld(new THREE.Vector3(0, 1.40, -0.55));
+      look = player.localToWorld(new THREE.Vector3(state.steer * 0.9, 0.96, -28));
       camera.position.copy(cp);
     } else if (state.cameraMode === 2 && !perto) {
       // Para-choque
