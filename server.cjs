@@ -28,6 +28,9 @@ const types={
   '.jpg':'image/jpeg',
   '.jpeg':'image/jpeg',
   '.webp':'image/webp',
+  '.mp3':'audio/mpeg',
+  '.ogg':'audio/ogg',
+  '.wav':'audio/wav',
   '.hdr':'application/octet-stream',
   '.txt':'text/plain; charset=utf-8'
 };

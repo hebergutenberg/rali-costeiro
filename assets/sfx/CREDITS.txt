@@ -1,0 +1,24 @@
+Audio Assets Credits (assets/sfx/)
+=================================
+All recorded rally engine, turbo, gear shift, surface, crash, wind,
+propeller, birds, thunder, water, and exhaust samples in this folder
+were sourced and transcoded to compact mono MP3 from the open-source
+Stunt Rally 3 project:
+
+  https://github.com/stuntrally/stuntrally3 (data/sounds/)
+
+Transcoded files:
+  rally-low.mp3     <- engines/su-mid-2.wav
+  rally-mid.mp3     <- engines/su-mid-5.wav
+  rally-high.mp3    <- engines/su-mid-8.wav
+  rally-turbo.mp3   <- engines/turbo4c.wav
+  rally-shift.mp3   <- engines/gear_shift4a.wav
+  tire-squeal.mp3   <- surface/tire_squeal_10.wav
+  gravel.mp3        <- surface/gravel_10.wav
+  crash.mp3         <- crash/08.wav
+  wind.mp3          <- vehicle/wind.wav
+  airplane.mp3      <- engines/propeller1.wav
+  birds.mp3         <- ambient/rain5-2birds-norm.ogg
+  thunder.mp3       <- ambient/heavy-rain2-1thunder.ogg
+  ocean.mp3         <- fluids/water_cont.wav
+  traffic-pass.mp3  <- engines/exh-5.wav

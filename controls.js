@@ -208,21 +208,25 @@ function criarControlesRali(canvas, options = {}) {
     if (typeof state.pitchOffset !== 'number') state.pitchOffset = 0;
     if (typeof state.gear !== 'number') state.gear = 1;
     if (typeof state.rpm !== 'number') state.rpm = 0;
+    if (typeof state.driftTime !== 'number') state.driftTime = 0;
+    if (typeof state.throttle !== 'number') state.throttle = 0;
 
     const inp = readInput();
     const isCoastal = !!trackInfo.coastal;
     const L = trackInfo.length;
     const half = trackInfo.half || 7;
-    const minSide = isCoastal ? -8.8 : -14.0;
-    const maxSide = isCoastal ? 6.55 : 14.0;
+    // Limites reais alinhados com o muro/barreira visível (nunca atravessa a mureta!)
+    const minSide = trackInfo.walledLeft ? -6.25 : (isCoastal ? -7.55 : -14.0);
+    const maxSide = isCoastal ? 6.25 : 14.0;
 
     // Aderência por superfície (pista nevada é mais escorregadia e divertida no drift!)
     const isIcy = !!trackInfo.icy;
     const offRoad = Math.abs(state.side) > half - 0.85;
     const inPuddle = isCoastal && !offRoad && !isIcy && (Math.sin(state.s * 0.08 + state.side * 0.35) > 0.35);
-    const grip = offRoad ? 0.56 : (isIcy ? 0.78 : (inPuddle ? 0.80 : 1.0));
+    const grip = offRoad ? 0.58 : (isIcy ? 0.78 : (inPuddle ? 0.86 : 1.0));
     state.inPuddle = inPuddle;
     state.offRoad = offRoad;
+    state.throttle = inp.throttle;
 
     // Aceleração, freio, nitro e marchas virtuais
     const nitroActive = inp.boost && state.nitro > 1 && inp.throttle > 0.1 && state.speed > 4;
@@ -230,21 +234,27 @@ function criarControlesRali(canvas, options = {}) {
     if (nitroActive) state.nitro = Math.max(0, state.nitro - dt * 26);
 
     const draftBonus = trackInfo.drafting ? 5.0 : 0;
-    const maxSpeed = (nitroActive ? 71.0 : (offRoad ? 28.0 : 56.0)) + draftBonus;
+    const maxSpeed = (nitroActive ? 71.0 : (offRoad ? 30.0 : 56.0)) + draftBonus;
     state.braking = inp.brake > 0.1 || inp.handbrake;
     let accel = 0;
     if (inp.throttle > 0.05) {
       const ratio = clamp(state.speed / maxSpeed, 0, 1);
-      const baseAccel = nitroActive ? 34.0 : (24.0 * (1 - ratio * 0.58) + 4.5 + (trackInfo.drafting ? 3.5 : 0));
+      const baseAccel = nitroActive ? 35.0 : (25.5 * (1 - ratio * 0.56) + 5.0 + (trackInfo.drafting ? 3.5 : 0));
       accel = baseAccel * inp.throttle;
     } else if (inp.brake > 0.05) {
-      accel = state.speed > 0.5 ? -42.0 * inp.brake : 0;
+      accel = state.speed > 0.5 ? -44.0 * inp.brake : 0;
     } else {
       // Freio motor / arrasto natural
-      accel = -Math.min(state.speed, 5.2 + state.speed * 0.14);
+      accel = -Math.min(state.speed, 4.8 + state.speed * 0.13);
     }
-    if (offRoad && state.speed > maxSpeed) accel -= 16.0;
-    if (inp.handbrake && state.speed > 2) accel -= 7.5;
+    if (offRoad && state.speed > maxSpeed) accel -= 14.0;
+
+    // Drift de rali: Espaço (freio de mão) OU toque de freio virando em alta velocidade!
+    const wasDrifting = !!state.drifting;
+    const driftTrigger = inp.handbrake || (inp.brake > 0.25 && state.speed > 24 && Math.abs(state.steer) > 0.35);
+    const drifting = driftTrigger && state.speed > 13 && Math.abs(state.steer) > 0.08;
+    state.drifting = drifting;
+    if (drifting && inp.handbrake && state.speed > 2) accel -= 2.8; // perda mínima para manter embalo na curva!
 
     const prevSpeed = state.speed;
     state.speed = clamp(state.speed + accel * dt, 0, (nitroActive ? 72.0 : 58.0) + draftBonus);
@@ -252,56 +262,67 @@ function criarControlesRali(canvas, options = {}) {
       state.speed += (maxSpeed - state.speed) * Math.min(1, dt * 3.5);
     }
 
-    // Direção progressiva (firme em 200+ km/h)
-    const speedFactor = clamp(state.speed / 52, 0, 1);
-    const steerRate = inp.steerTarget === 0 ? 10.5 : (7.8 - speedFactor * 2.1);
-    state.steer += (inp.steerTarget - state.steer) * Math.min(1, dt * steerRate);
+    // Marcha à ré suave caso parado encostado em barricada
+    if (state.speed <= 0.3 && inp.brake > 0.1 && inp.throttle < 0.05) {
+      state.s = Math.max(0, state.s - 6.0 * dt);
+    }
 
-    // Drift e inércia lateral
-    const drifting = inp.handbrake && state.speed > 14 && Math.abs(state.steer) > 0.08;
-    state.drifting = drifting;
-    const latResponse = drifting ? 16.5 : 13.8 * grip;
-    const targetVSide = state.steer * latResponse * clamp(state.speed / 14, 0.3, 1.15);
-    const latLerp = drifting ? 3.2 : (6.8 * grip + 1.5);
+    // Direção progressiva não-linear (micro-ajustes firmes na reta, curva decisiva no ápice!)
+    const speedFactor = clamp(state.speed / 52, 0, 1);
+    const steerRate = inp.steerTarget === 0 ? 13.5 : (8.8 - speedFactor * 2.2);
+    state.steer += (inp.steerTarget - state.steer) * Math.min(1, dt * steerRate);
+    const curvedSteer = Math.sign(state.steer) * Math.pow(Math.abs(state.steer), 1.28);
+
+    // Resposta lateral + inércia de drift
+    const latResponse = drifting ? 17.2 : 14.4 * grip;
+    const targetVSide = curvedSteer * latResponse * clamp(state.speed / 13, 0.32, 1.15);
+    const latLerp = drifting ? 4.2 : (7.8 * grip + 1.8);
     state.vSide += (targetVSide - state.vSide) * Math.min(1, dt * latLerp);
 
-    // Pequena força centrífuga da curvatura + aquaplanagem sutil em poças rápidas (>158 km/h)
-    const curveForce = (trackInfo.curvature || 0) * state.speed * state.speed * 0.006;
-    state.vSide -= clamp(curveForce, -7.5, 7.5) * dt * (drifting ? 1.35 : 0.85);
-    if (inPuddle && state.speed > 44) {
-      state.vSide += Math.sin(state.s * 0.28) * 2.8 * dt;
-    }
+    // Força centrífuga com assistência de ápice no drift (morde por dentro em vez de escapar para fora!)
+    const curveNow = trackInfo.curvature || 0;
+    const intoCorner = drifting && Math.sign(state.steer) === Math.sign(curveNow) && Math.abs(curveNow) > 0.15;
+    const curveFactor = intoCorner ? 0.55 : (drifting ? 0.92 : 0.78);
+    const curveForce = curveNow * state.speed * state.speed * 0.0055;
+    state.vSide -= clamp(curveForce, -7.2, 7.2) * dt * curveFactor;
     state.side += state.vSide * dt;
 
-    // Ângulo visual de derrapagem (contra-esterço)
+    // Ângulo visual de derrapagem (contra-esterço progressivo)
     const driftTarget = drifting
-      ? clamp(-state.steer * 0.42, -0.42, 0.42)
-      : clamp(-state.vSide * 0.018, -0.14, 0.14);
-    state.driftAngle += (driftTarget - state.driftAngle) * Math.min(1, dt * (drifting ? 5.0 : 6.5));
+      ? clamp(-state.steer * 0.40, -0.40, 0.40)
+      : clamp(-state.vSide * 0.017, -0.13, 0.13);
+    state.driftAngle += (driftTarget - state.driftAngle) * Math.min(1, dt * (drifting ? 5.6 : 7.2));
 
-    // Drift e vácuo carregam o nitro!
+    // Impulso AWD na saída de drift limpo (>0.35 s) + recarga de nitro
     if (drifting && !offRoad) {
-      state.nitro = Math.min(100, state.nitro + dt * (18 + Math.abs(state.driftAngle) * 32));
-    } else if (trackInfo.drafting && !nitroActive) {
-      state.nitro = Math.min(100, state.nitro + dt * 14);
-    } else if (!nitroActive && state.speed > 12 && !offRoad) {
-      // Recarga passiva lenta em velocidade de cruzeiro
-      state.nitro = Math.min(100, state.nitro + dt * 1.4);
+      state.driftTime += dt;
+      state.nitro = Math.min(100, state.nitro + dt * (20 + Math.abs(state.driftAngle) * 32));
+    } else {
+      if (wasDrifting && !offRoad && state.driftTime > 0.35 && inp.throttle > 0.2) {
+        state.speed = Math.min(maxSpeed + 2.4, state.speed + 2.2);
+        state.nitro = Math.min(100, state.nitro + 6);
+      }
+      state.driftTime = 0;
+      if (trackInfo.drafting && !nitroActive) {
+        state.nitro = Math.min(100, state.nitro + dt * 14);
+      } else if (!nitroActive && state.speed > 12 && !offRoad) {
+        state.nitro = Math.min(100, state.nitro + dt * 1.4);
+      }
     }
 
-    // Colisão com guarda-corpo (direita) e encosta/árvores (esquerda)
+    // Colisão com guarda-corpo / muro (raspão limpo em impactos leves!)
     if (state.side > maxSide) {
-      const impact = clamp(Math.abs(state.vSide) / 10, 0.25, 1);
+      const impact = clamp(Math.abs(state.vSide) / 10, 0.2, 1);
       state.side = maxSide;
-      state.vSide = -Math.max(1.2, Math.abs(state.vSide) * 0.45);
-      state.speed *= isCoastal ? 0.88 : 0.92;
+      state.vSide = -Math.max(0.8, Math.abs(state.vSide) * (impact < 0.45 ? 0.25 : 0.42));
+      state.speed *= impact < 0.45 ? 0.96 : (isCoastal ? 0.89 : 0.92);
       callbacks.onCollision(isCoastal ? 'rail' : 'bank', impact);
     } else if (state.side < minSide) {
       const impact = clamp(Math.abs(state.vSide) / 10, 0.2, 1);
       state.side = minSide;
-      state.vSide = Math.max(1.0, Math.abs(state.vSide) * 0.38);
-      state.speed *= 0.85;
-      callbacks.onCollision('bank', impact);
+      state.vSide = Math.max(0.8, Math.abs(state.vSide) * (impact < 0.45 ? 0.25 : 0.4));
+      state.speed *= impact < 0.45 ? 0.96 : 0.87;
+      callbacks.onCollision(trackInfo.walledLeft ? 'rail' : 'bank', impact);
     }
 
     // Colisão entre carros rivais ativos

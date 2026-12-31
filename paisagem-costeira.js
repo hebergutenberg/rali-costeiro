@@ -543,8 +543,9 @@ function criarPaisagemCosteiraEtapa13(THREE,scene,point,comprimento,seed,marcarA
   }
   const mc=clima?.mountainColors;
   const mLow=mc?.low??0x092337,mHigh=mc?.high??0x295b3c;
-  mountain(340,isSnow?185:148,31,mLow,mHigh);
-  mountain(760,isSnow?320:306,53,mLow,mHigh);
+  const cityRight=isSakura||isNight;
+  mountain(cityRight?560:340,isSnow?185:(cityRight?185:148),31,mLow,mHigh);
+  mountain(cityRight?940:760,isSnow?320:(cityRight?345:306),53,mLow,mHigh);
   mountain(-540,174,47,mLow,mHigh);
 
   const florir=(etapas.etapa16&&!isSnow&&!isStorm&&!isNight)?floresCosteiras(THREE,scene,comprimento,point,altura,hash,clima):null;
@@ -667,15 +668,17 @@ function criarCoresDaSerra(T,hash,clima=null){
         float dossel=mata18(faixa*.67);
         float sombra=smoothstep(.25,.72,bosque+.25*(dossel-.5));
         vec3 normalSerra=normalize(cross(dFdx(p),dFdy(p)));
-        float luz=clamp(.5+.5*dot(normalSerra,normalize(vec3(.38,.75,.54))),0.,1.);
-        float rocha=smoothstep(.55,.98,1.-abs(normalSerra.y)+.55*(bosque-.4)+.002*p.y);
+        float luz=clamp(.32+.68*dot(normalSerra,normalize(vec3(.42,.72,.56))),0.,1.);
+        luz=pow(luz,1.25);
+        float estrato=.88+.12*sin(p.y*.16+bosque*6.);
+        float rocha=smoothstep(.52,.95,1.-abs(normalSerra.y)+.55*(bosque-.4)+.002*p.y);
         vec3 verde=mix(${forestA},${forestB},sombra*sombra);
-        vec3 pedra=mix(${rockA},${rockB},sombra);
-        vec3 encosta=mix(verde,pedra,rocha)*(.42+.72*luz)*(.72+.52*dossel);
+        vec3 pedra=mix(${rockA},${rockB},sombra)*estrato;
+        vec3 encosta=mix(verde,pedra,rocha)*(.36+.86*luz)*(.72+.52*dossel);
         ${isSnow?`float neveCap=smoothstep(18.,58.,p.y+(normalSerra.y-.45)*40.+bosque*18.);encosta=mix(encosta,vec3(.88,.94,1.0)*(.76+.34*luz),neveCap);`:`encosta=mix(${beachC},encosta,smoothstep(.25,1.3+bosque*3.,p.y));`}
         vec3 neblina=mix(${fogA},${fogB},longe);
-        float bruma=${isSnow?'.12+.50*longe':'.18+.58*longe+.13*(1.-smoothstep(0.,44.,p.y))'};
-        outgoingLight=mix(encosta*.87+outgoingLight*.13,neblina,bruma);
+        float bruma=${isSnow?'clamp(.10+.38*longe,0.,.48)':'clamp(.12+.36*longe+.10*(1.-smoothstep(0.,38.,p.y)),0.,.46)'};
+        outgoingLight=mix(encosta*.90+outgoingLight*.10,neblina,bruma);
         #include <output_fragment>`);
     };
   };

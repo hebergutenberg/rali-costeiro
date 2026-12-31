@@ -18,7 +18,7 @@ const PISTAS_RALI = {
       layout: 'sakura-dusk', centerLine: 'double-white',
       tint: 0xffe4d6, exposure: 0.96, saturation: 1.16, waterShallow: 0x5c80b8, waterDeep: 0x1a2654, fogTint: 0x8a587e,
       groundLeft: 0x625a7c, groundRight: 0x6f5d78, treeColors: [0xffb7d5, 0xffd6e8, 0xf282b4],
-      mountainColors: { forestA: 0x261f47, forestB: 0x5b3b6e, rockA: 0x36244a, rockB: 0x7c5070, fogA: 0x8c557a, fogB: 0xd98f88, low: 0x2b1c40, high: 0x824c68 },
+      mountainColors: { forestA: 0x20183d, forestB: 0x4c2f62, rockA: 0x2a1d42, rockB: 0x6b456b, fogA: 0x70436b, fogB: 0xb06b82, low: 0x221638, high: 0x6e3d5e },
       sky: { zenith: [0.09, 0.08, 0.34], horizon: [0.88, 0.38, 0.28], cloudShade: [0.24, 0.14, 0.28], cloudLight: [2.10, 1.18, 0.94], sunAzimuth: 1.32, sunHeight: 0.22, sunColor: [1.3, 0.72, 0.44] }
     }
   },
@@ -705,6 +705,7 @@ function formatTime(ms) {
 
   window.raliGame = {
     track: { id: pistaId, name: pista.nome, length: L },
+    audio, controls,
     state, rivals, player,
     isMobile,
     getQuality: () => quality,
@@ -867,6 +868,7 @@ function formatTime(ms) {
       if (controls) {
         controls.step(state, dt, {
           coastal: etapas.etapa13,
+          walledLeft: ['sky-viaduct', 'storm-cliff', 'sakura-dusk'].includes(pista.clima?.layout),
           icy: pista.clima?.layout === 'alpine-snow',
           length: L,
           half,
@@ -904,10 +906,12 @@ function formatTime(ms) {
         }
       }
 
-      // Estouro de escapamento + blow-off ao subir de marcha em alta rotação
+      // Estouro de escapamento + turbo flutter ao subir marcha; Anti-Lag crackles ao reduzir!
       if ((state.gear || 1) > prevGear && state.speed > 10) {
         if (audio && audio.playShiftPop) audio.playShiftPop();
         if (mundoVivo) mundoVivo.dispararBackfire(player);
+      } else if ((state.gear || 1) < prevGear && state.speed > 14) {
+        if (audio && audio.playAntiLagCrackle) audio.playAntiLagCrackle(2);
       }
       prevGear = state.gear || 1;
 
@@ -935,6 +939,13 @@ function formatTime(ms) {
           r.nitroActive = straightBoost && (Math.sin(now * 0.0008 + i * 2) > 0.25);
           const finishSlow = r.s >= L ? Math.max(0.42, 1 - (r.s - L) / 220) : 1;
 
+          const dsPass = r.s - state.s;
+          if (Math.abs(dsPass) < 6 && !r.passSounded && state.speed > 10) {
+            r.passSounded = true;
+            if (audio && audio.playCarPass) audio.playCarPass(r.currentSide < state.side ? -0.65 : 0.65, true, Math.abs(state.speed - r.speed) + 25);
+          } else if (Math.abs(dsPass) > 18) {
+            r.passSounded = false;
+          }
           // Linha ideal firme (só desvia se o PRÓPRIO rival estiver vindo mais rápido ATRÁS do jogador)
           let targetSide = r.baseSide + Math.sin(r.s / 115 + i * 2.1) * 1.25 - Math.max(-2.0, Math.min(2.0, curveAhead * 0.6));
           if (r.s < state.s - 2 && r.s > state.s - 18 && r.speed > state.speed + 1.0 && Math.abs(targetSide - state.side) < 2.3) {

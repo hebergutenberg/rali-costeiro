@@ -70,12 +70,12 @@
     'modelos-carro-rali-realista-data.js': 'Carro Grupo B',
     'modelos-rali.js': 'Modelos de inverno',
     'modelos-costa.js': 'Vegetação costeira',
-    'audio.js': 'Áudio procedural',
+    'audio.js': 'Áudio de rali',
     'controls.js': 'Controles e física',
     'game.js': 'Montando pista…'
   };
 
-  const BOOT_VER = '20261229d';
+  const BOOT_VER = '20261230b';
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
